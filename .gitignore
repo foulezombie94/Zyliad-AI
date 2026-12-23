@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+frontend/.next/
+frontend/out/
+
+# rust
+backend/target/
+**/*.rs.bk
+
+# env
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env.local
+
+# media
+storage/
+backend/storage/
+
+# os
+.DS_Store
+Thumbs.db
+
+# logs
+*.log

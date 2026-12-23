@@ -1,0 +1,942 @@
+use std::sync::Arc;
+
+use axum::extract::State;
+use axum::http::HeaderMap;
+use axum::Json;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use zyliad_core::credits::{current_balance, reserve};
+use zyliad_core::error::AppError;
+use zyliad_core::models::{Character, CreditEntry, Generation, Project};
+use zyliad_core::moderation::validate_prompt;
+use zyliad_core::supabase::{eq, order_desc, select_all};
+use zyliad_providers::ProviderRegistry;
+
+use crate::routes::{auth, enqueue_job, spawn_or_defer, workspace_for, ApiError, JobKind};
+use crate::state::AppState;
+
+#[derive(Debug, Deserialize)]
+pub struct AskRequest {
+    pub messages: Vec<AskMessage>,
+    pub locale: Option<String>,
+    pub model: Option<String>,
+    pub mode: Option<String>,
+    pub attachments: Option<Vec<AskAttachment>>,
+    pub pipeline: Option<AskPipeline>,
+    pub theme: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AskPipeline {
+    pub llm: Option<String>,
+    pub image: Option<String>,
+    pub video: Option<String>,
+    pub audio: Option<String>,
+    pub subtitle: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AskAttachment {
+    pub name: String,
+    pub kind: Option<String>,
+    pub text: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AskMessage {
+    pub role: String,
+    pub content: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AskResponse {
+    pub reply: String,
+    pub tools: Vec<AskTool>,
+    pub actions: Vec<AskAction>,
+    pub suggestions: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AskTool {
+    pub name: String,
+    pub label: String,
+    pub status: String,
+    pub summary: String,
+    pub href: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AskAction {
+    pub label: String,
+    pub href: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Intent {
+    Help,
+    Credits,
+    ListProjects,
+    ListCharacters,
+    WriteStory,
+    CreateCharacter,
+    Produce,
+    Edit,
+    OpenVideo,
+    OpenStory,
+    OpenProduction,
+    OpenCharacters,
+    OpenContent,
+    OpenEdit,
+}
+
+pub async fn ask(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(body): Json<AskRequest>,
+) -> Result<Json<AskResponse>, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    let locale = body.locale.as_deref().unwrap_or("fr");
+    let fr = locale != "en";
+    let last = body
+        .messages
+        .iter()
+        .rev()
+        .find(|message| message.role == "user")
+        .map(|message| message.content.trim().to_string())
+        .unwrap_or_default();
+
+    let mut plan_input = last.clone();
+    if let Some(mode) = body.mode.as_deref() {
+        plan_input = match mode {
+            "story" => format!("histoire {plan_input}"),
+            "character" => format!("personnage {plan_input}"),
+            "production" => format!("produis {plan_input}"),
+            "edit" => format!("montage {plan_input}"),
+            "content" => format!("contenu {plan_input}"),
+            _ => plan_input,
+        };
+    }
+    if let Some(model) = body.model.as_deref() {
+        if model != "zyliad" {
+            plan_input = format!("{plan_input} {model}");
+        }
+    }
+    if body
+        .attachments
+        .as_ref()
+        .is_some_and(|attachments| !attachments.is_empty())
+        && plan_input.trim().is_empty()
+    {
+        plan_input = "fichiers joints".into();
+    }
+
+    if last.trim().is_empty() && plan_input.trim().is_empty() {
+        return Err(AppError::BadRequest(if fr {
+            "Écrivez une demande pour Ask Zyliad.".into()
+        } else {
+            "Write a request for Ask Zyliad.".into()
+        })
+        .into());
+    }
+
+    let intents = plan(&plan_input);
+    let mut tools = Vec::new();
+    let mut actions = Vec::new();
+    let mut replies = Vec::new();
+
+    for intent in intents {
+        match intent {
+            Intent::Help => {
+                replies.push(help_reply(fr));
+                actions.extend(help_actions(fr));
+            }
+            Intent::Credits => {
+                let workspace = workspace_for(&state, &token, user.id).await?;
+                let balance = current_balance(&state.supabase, &token, workspace.id).await?;
+                let ledger: Vec<CreditEntry> = state
+                    .supabase
+                    .select(
+                        &token,
+                        "credit_ledger",
+                        &format!(
+                            "{}&{}&{}",
+                            select_all(),
+                            eq("workspace_id", workspace.id),
+                            order_desc("created_at")
+                        ),
+                    )
+                    .await
+                    .unwrap_or_default();
+                tools.push(AskTool {
+                    name: "credits".into(),
+                    label: if fr { "Crédits".into() } else { "Credits".into() },
+                    status: "done".into(),
+                    summary: if fr {
+                        format!("Solde actuel : {balance} crédits.")
+                    } else {
+                        format!("Current balance: {balance} credits.")
+                    },
+                    href: Some("/studio/credits".into()),
+                });
+                replies.push(if fr {
+                    format!(
+                        "Vous avez {balance} crédits. {} mouvement{} dans l'historique.",
+                        ledger.len(),
+                        if ledger.len() > 1 { "s" } else { "" }
+                    )
+                } else {
+                    format!(
+                        "You have {balance} credits. {} ledger entr{}.",
+                        ledger.len(),
+                        if ledger.len() == 1 { "y" } else { "ies" }
+                    )
+                });
+                actions.push(AskAction {
+                    label: if fr { "Voir les crédits".into() } else { "Open credits".into() },
+                    href: "/studio/credits".into(),
+                });
+            }
+            Intent::ListProjects => {
+                let projects: Vec<Project> = state
+                    .supabase
+                    .select(
+                        &token,
+                        "projects",
+                        &format!("{}&{}", select_all(), order_desc("updated_at")),
+                    )
+                    .await?;
+                let summary = if projects.is_empty() {
+                    if fr {
+                        "Aucun film pour le moment.".into()
+                    } else {
+                        "No films yet.".into()
+                    }
+                } else {
+                    projects
+                        .iter()
+                        .take(5)
+                        .map(|project| format!("{} · {}", project.title, project.status))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                };
+                tools.push(AskTool {
+                    name: "list_projects".into(),
+                    label: if fr { "Films".into() } else { "Films".into() },
+                    status: "done".into(),
+                    summary: summary.clone(),
+                    href: Some("/studio".into()),
+                });
+                replies.push(if fr {
+                    format!("{} film{} dans le studio.\n{summary}", projects.len(), if projects.len() > 1 { "s" } else { "" })
+                } else {
+                    format!("{} film{} in the studio.\n{summary}", projects.len(), if projects.len() == 1 { "" } else { "s" })
+                });
+                if let Some(project) = projects.first() {
+                    actions.push(AskAction {
+                        label: if fr { "Ouvrir le dernier film".into() } else { "Open latest film".into() },
+                        href: format!("/studio/projects/{}", project.id),
+                    });
+                }
+            }
+            Intent::ListCharacters => {
+                let characters: Vec<Character> = state
+                    .supabase
+                    .select(
+                        &token,
+                        "characters",
+                        &format!("{}&{}", select_all(), order_desc("created_at")),
+                    )
+                    .await?;
+                let summary = if characters.is_empty() {
+                    if fr {
+                        "Aucun personnage enregistré.".into()
+                    } else {
+                        "No saved characters yet.".into()
+                    }
+                } else {
+                    characters
+                        .iter()
+                        .take(6)
+                        .map(|character| character.name.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                tools.push(AskTool {
+                    name: "list_characters".into(),
+                    label: if fr { "Personnages".into() } else { "Characters".into() },
+                    status: "done".into(),
+                    summary: summary.clone(),
+                    href: Some("/studio/characters".into()),
+                });
+                replies.push(if fr {
+                    format!("Casting actuel : {summary}")
+                } else {
+                    format!("Current cast: {summary}")
+                });
+                actions.push(AskAction {
+                    label: if fr { "Ouvrir Personnages".into() } else { "Open Characters".into() },
+                    href: "/studio/characters".into(),
+                });
+            }
+            Intent::WriteStory => {
+                let prompt = extract_prompt(&last);
+                match validate_prompt(&prompt) {
+                    Ok(prompt) => {
+                        let format = detect_format(&plan_input);
+                        let providers = ProviderRegistry::from_config(&state.config);
+                        match zyliad_story::build_package_with_theme(
+                            &prompt,
+                            format,
+                            30,
+                            providers.llm.as_ref(),
+                            body.theme.as_deref(),
+                        )
+                        .await
+                        {
+                            Ok(package) => {
+                                let title = package.story.title.clone();
+                                let logline = package.story.logline.clone();
+                                tools.push(AskTool {
+                                    name: "write_story".into(),
+                                    label: if fr { "Story Engine".into() } else { "Story Engine".into() },
+                                    status: "done".into(),
+                                    summary: format!("{title} — {logline}"),
+                                    href: Some("/studio/story".into()),
+                                });
+                                replies.push(if fr {
+                                    format!(
+                                        "Histoire écrite : {title}\n{logline}\nHook : {}\nConflit : {}\nClimax : {}\nRésolution : {}",
+                                        package.story.hook,
+                                        package.story.conflict,
+                                        package.story.climax,
+                                        package.story.resolution
+                                    )
+                                } else {
+                                    format!(
+                                        "Story written: {title}\n{logline}\nHook: {}\nConflict: {}\nClimax: {}\nResolution: {}",
+                                        package.story.hook,
+                                        package.story.conflict,
+                                        package.story.climax,
+                                        package.story.resolution
+                                    )
+                                });
+                                actions.push(AskAction {
+                                    label: if fr { "Ouvrir Storytelling".into() } else { "Open Storytelling".into() },
+                                    href: "/studio/story".into(),
+                                });
+                                actions.push(AskAction {
+                                    label: if fr { "Produire ce film".into() } else { "Produce this film".into() },
+                                    href: format!(
+                                        "/studio/production?prompt={}",
+                                        urlencoding_lite(&prompt)
+                                    ),
+                                });
+                            }
+                            Err(err) => {
+                                tools.push(AskTool {
+                                    name: "write_story".into(),
+                                    label: "Story Engine".into(),
+                                    status: "error".into(),
+                                    summary: err.to_string(),
+                                    href: Some("/studio/story".into()),
+                                });
+                                replies.push(err.to_string());
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        replies.push(err.to_string());
+                    }
+                }
+            }
+            Intent::CreateCharacter => {
+                let (name, look) = extract_character(if last.to_lowercase().contains("personnage")
+                    || last.to_lowercase().contains("character")
+                {
+                    &last
+                } else {
+                    &plan_input
+                });
+                if name.trim().len() < 2 {
+                    replies.push(if fr {
+                        "Donnez un nom de personnage, par exemple : crée le personnage Lina, manteau sombre.".into()
+                    } else {
+                        "Give a character name, for example: create character Lina, dark coat.".into()
+                    });
+                } else {
+                    let workspace = workspace_for(&state, &token, user.id).await?;
+                    let request = zyliad_core::models::CreateCharacterRequest {
+                        name: name.trim().to_string(),
+                        appearance: Some(look.to_string()),
+                        personality: Some(look.to_string()),
+                        wardrobe: None,
+                        voice: None,
+                        role: None,
+                        theme: body.theme.clone(),
+                        source: Some("description".into()),
+                        image_base64: None,
+                        image_mime: None,
+                        image_model: None,
+                        generate_portrait: Some(true),
+                    };
+                    let created =
+                        crate::characters::insert_character(&state, &token, workspace.id, &request)
+                            .await?;
+                    let fallback = created.clone();
+                    let character =
+                        crate::characters::finalize_portrait(&state, &token, created, &request)
+                            .await
+                            .unwrap_or(fallback);
+                    {
+                        tools.push(AskTool {
+                            name: "create_character".into(),
+                            label: if fr { "Personnage".into() } else { "Character".into() },
+                            status: "done".into(),
+                            summary: character.name.clone(),
+                            href: Some("/studio/characters".into()),
+                        });
+                        replies.push(if fr {
+                            format!("{} est enregistré dans le casting.", character.name)
+                        } else {
+                            format!("{} is saved in the cast.", character.name)
+                        });
+                        actions.push(AskAction {
+                            label: if fr { "Ouvrir Personnages".into() } else { "Open Characters".into() },
+                            href: "/studio/characters".into(),
+                        });
+                    }
+                }
+            }
+            Intent::Produce => {
+                let prompt = extract_prompt(&last);
+                match validate_prompt(&prompt) {
+                    Ok(prompt) => {
+                        let prompt = crate::theme::apply_theme(&prompt, body.theme.as_deref());
+                        let format = detect_format(&plan_input);
+                        let workspace = workspace_for(&state, &token, user.id).await?;
+                        let credits = current_balance(&state.supabase, &token, workspace.id).await?;
+                        if credits < 24.0 {
+                            tools.push(AskTool {
+                                name: "produce".into(),
+                                label: if fr { "Production".into() } else { "Production".into() },
+                                status: "error".into(),
+                                summary: if fr {
+                                    "Crédits insuffisants.".into()
+                                } else {
+                                    "Not enough credits.".into()
+                                },
+                                href: Some("/studio/credits".into()),
+                            });
+                            replies.push(if fr {
+                                format!("Il faut 24 crédits pour produire. Solde actuel : {credits}.")
+                            } else {
+                                format!("Production needs 24 credits. Current balance: {credits}.")
+                            });
+                            actions.push(AskAction {
+                                label: if fr { "Voir les crédits".into() } else { "Open credits".into() },
+                                href: "/studio/credits".into(),
+                            });
+                        } else {
+                            let title: String = extract_prompt(&last).chars().take(48).collect();
+                            let projects: Vec<Project> = state
+                                .supabase
+                                .insert(
+                                    &token,
+                                    "projects",
+                                    json!({
+                                        "workspace_id": workspace.id,
+                                        "created_by": user.id,
+                                        "title": title,
+                                        "prompt": prompt,
+                                        "format": format,
+                                        "duration_seconds": 30,
+                                        "status": "draft"
+                                    }),
+                                )
+                                .await?;
+                            let project = projects
+                                .into_iter()
+                                .next()
+                                .ok_or_else(|| AppError::Other(anyhow::anyhow!("project insert failed")))?;
+                            let generations: Vec<Generation> = state
+                                .supabase
+                                .insert(
+                                    &token,
+                                    "generations",
+                                    json!({
+                                        "project_id": project.id,
+                                        "workspace_id": project.workspace_id,
+                                        "created_by": user.id,
+                                        "status": "queued",
+                                        "current_step": "En file d'attente",
+                                        "progress_completed": 0,
+                                        "progress_total": 12,
+                                        "prompt": project.prompt,
+                                        "estimated_credits": 24,
+                                        "reserved_credits": 24
+                                    }),
+                                )
+                                .await?;
+                            let generation = generations
+                                .into_iter()
+                                .next()
+                                .ok_or_else(|| AppError::Other(anyhow::anyhow!("generation insert failed")))?;
+                            reserve(
+                                &state.supabase,
+                                &token,
+                                project.workspace_id,
+                                generation.id,
+                                24.0,
+                            )
+                            .await?;
+                            let _ = state
+                                .supabase
+                                .update::<serde_json::Value>(
+                                    &token,
+                                    "projects",
+                                    &eq("id", project.id),
+                                    json!({ "status": "generating" }),
+                                )
+                                .await;
+                            enqueue_job(
+                                &state,
+                                &token,
+                                generation.id,
+                                project.workspace_id,
+                                "generation.run",
+                                json!({ "generation_id": generation.id }),
+                                format!("generation-{}", generation.id),
+                            )
+                            .await;
+                            spawn_or_defer(&state, token.clone(), generation.id, JobKind::Run);
+                            let href = format!(
+                                "/studio/projects/{}?generation={}",
+                                project.id, generation.id
+                            );
+                            tools.push(AskTool {
+                                name: "produce".into(),
+                                label: if fr { "Production".into() } else { "Production".into() },
+                                status: "done".into(),
+                                summary: project.title.clone(),
+                                href: Some(href.clone()),
+                            });
+                            replies.push(if fr {
+                                format!("Production lancée pour « {} ».", project.title)
+                            } else {
+                                format!("Production started for \"{}\".", project.title)
+                            });
+                            actions.push(AskAction {
+                                label: if fr { "Suivre le film".into() } else { "Follow the film".into() },
+                                href,
+                            });
+                        }
+                    }
+                    Err(err) => replies.push(err.to_string()),
+                }
+            }
+            Intent::Edit | Intent::OpenEdit => {
+                let projects: Vec<Project> = state
+                    .supabase
+                    .select(
+                        &token,
+                        "projects",
+                        &format!("{}&{}", select_all(), order_desc("updated_at")),
+                    )
+                    .await
+                    .unwrap_or_default();
+                let ready: Vec<_> = projects
+                    .into_iter()
+                    .filter(|project| project.status == "ready")
+                    .collect();
+                tools.push(AskTool {
+                    name: "edit".into(),
+                    label: if fr { "Montage".into() } else { "Edit".into() },
+                    status: "done".into(),
+                    summary: if ready.is_empty() {
+                        if fr {
+                            "Aucun film prêt à monter.".into()
+                        } else {
+                            "No film is ready to edit.".into()
+                        }
+                    } else {
+                        ready
+                            .iter()
+                            .take(4)
+                            .map(|project| project.title.clone())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    },
+                    href: Some("/studio/edit".into()),
+                });
+                replies.push(if ready.is_empty() {
+                    if fr {
+                        "Le montage attend un film prêt. Je peux lancer une production.".into()
+                    } else {
+                        "Editing needs a ready film. I can start a production.".into()
+                    }
+                } else if fr {
+                    format!("{} film{} prêt{} à monter.", ready.len(), if ready.len() > 1 { "s" } else { "" }, if ready.len() > 1 { "s" } else { "" })
+                } else {
+                    format!("{} film{} ready to edit.", ready.len(), if ready.len() == 1 { "" } else { "s" })
+                });
+                actions.push(AskAction {
+                    label: if fr { "Ouvrir Montage".into() } else { "Open Edit".into() },
+                    href: "/studio/edit".into(),
+                });
+            }
+            Intent::OpenVideo => {
+                replies.push(if fr {
+                    "La génération vidéo est ouverte. Décrivez le plan, ou demandez-moi de produire le film.".into()
+                } else {
+                    "Video generation is ready. Describe the shot, or ask me to produce the film.".into()
+                });
+                actions.push(AskAction {
+                    label: if fr { "Ouvrir Vidéo".into() } else { "Open Video".into() },
+                    href: "/studio/video".into(),
+                });
+            }
+            Intent::OpenStory => {
+                replies.push(if fr {
+                    "Le Story Engine est prêt. Donnez-moi l'idée, j'écris l'arc narratif.".into()
+                } else {
+                    "The Story Engine is ready. Give me the idea and I will write the arc.".into()
+                });
+                actions.push(AskAction {
+                    label: if fr { "Ouvrir Storytelling".into() } else { "Open Storytelling".into() },
+                    href: "/studio/story".into(),
+                });
+            }
+            Intent::OpenProduction => {
+                replies.push(if fr {
+                    "La production complète transforme une idée en film. Décrivez l'histoire pour lancer.".into()
+                } else {
+                    "Full production turns an idea into a film. Describe the story to start.".into()
+                });
+                actions.push(AskAction {
+                    label: if fr { "Ouvrir Production".into() } else { "Open Production".into() },
+                    href: "/studio/production".into(),
+                });
+            }
+            Intent::OpenCharacters => {
+                replies.push(if fr {
+                    "Je peux lister le casting ou créer un personnage depuis le chat.".into()
+                } else {
+                    "I can list the cast or create a character from the chat.".into()
+                });
+                actions.push(AskAction {
+                    label: if fr { "Ouvrir Personnages".into() } else { "Open Characters".into() },
+                    href: "/studio/characters".into(),
+                });
+            }
+            Intent::OpenContent => {
+                replies.push(if fr {
+                    "Pour un Short, YouTube ou une pub, précisez le format et l'idée. Je lance la production.".into()
+                } else {
+                    "For a Short, YouTube video, or ad, give the format and the idea. I will start production.".into()
+                });
+                actions.push(AskAction {
+                    label: if fr { "Ouvrir Contenu".into() } else { "Open Content".into() },
+                    href: "/studio/content".into(),
+                });
+            }
+        }
+    }
+
+    if let Some(pipeline) = &body.pipeline {
+        let summary = [
+            pipeline.llm.as_deref().unwrap_or("claude"),
+            pipeline.image.as_deref().unwrap_or("nano-banana"),
+            pipeline.video.as_deref().unwrap_or("veo-31-fast"),
+            pipeline.audio.as_deref().unwrap_or("native-video"),
+            pipeline.subtitle.as_deref().unwrap_or("whisper"),
+        ]
+        .join(" · ");
+        replies.push(if fr {
+            format!("Pipeline : {summary}")
+        } else {
+            format!("Pipeline: {summary}")
+        });
+        tools.push(AskTool {
+            name: "pipeline".into(),
+            label: if fr { "Modèles".into() } else { "Models".into() },
+            status: "done".into(),
+            summary,
+            href: None,
+        });
+    }
+
+    if let Some(attachments) = &body.attachments {
+        if !attachments.is_empty() {
+            let names = attachments
+                .iter()
+                .map(|file| file.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            replies.push(if fr {
+                format!("Fichiers pris en compte : {names}.")
+            } else {
+                format!("Files received: {names}.")
+            });
+        }
+    }
+
+    if replies.is_empty() {
+        replies.push(help_reply(fr));
+        actions.extend(help_actions(fr));
+    }
+
+    Ok(Json(AskResponse {
+        reply: replies.join("\n\n"),
+        tools,
+        actions,
+        suggestions: suggestions(fr),
+    }))
+}
+
+fn plan(message: &str) -> Vec<Intent> {
+    let text = normalize(message);
+    let mut intents = Vec::new();
+
+    if contains_any(&text, &["aide", "help", "que peux", "what can", "competenc", "capable"]) {
+        intents.push(Intent::Help);
+    }
+    if contains_any(&text, &["credit", "solde", "balance"]) {
+        intents.push(Intent::Credits);
+    }
+    if contains_any(&text, &["liste", "list", "montre", "show", "quels", "which"])
+        && contains_any(&text, &["film", "projet", "project"])
+    {
+        intents.push(Intent::ListProjects);
+    }
+    if contains_any(&text, &["personnage", "character", "casting", "cast"]) {
+        if contains_any(&text, &["cree", "créer", "create", "ajoute", "add", "nouveau", "new"]) {
+            intents.push(Intent::CreateCharacter);
+        } else if contains_any(&text, &["liste", "list", "montre", "show", "quels"]) {
+            intents.push(Intent::ListCharacters);
+        } else if !contains_any(&text, &["histoire", "story", "film", "produ"]) {
+            intents.push(Intent::OpenCharacters);
+        }
+    }
+    if contains_any(
+        &text,
+        &[
+            "histoire",
+            "scenario",
+            "scénario",
+            "story",
+            "logline",
+            "dialogue",
+            "ecris",
+            "écris",
+            "write",
+        ],
+    ) {
+        intents.push(Intent::WriteStory);
+    }
+    if contains_any(
+        &text,
+        &[
+            "produi",
+            "génère",
+            "genere",
+            "generate",
+            "lance",
+            "fais le film",
+            "make the film",
+            "production",
+        ],
+    ) {
+        intents.push(Intent::Produce);
+    }
+    if contains_any(&text, &["monte", "montage", "edit", "timeline", "sous-titre", "subtitle"]) {
+        intents.push(Intent::Edit);
+    }
+    if contains_any(&text, &["kling", "veo", "seedance", "text-to-video", "texte vers"]) {
+        intents.push(Intent::OpenVideo);
+    }
+    if contains_any(&text, &["short", "youtube", "tiktok", "contenu", "content", "publicite", "ads"])
+        && !intents.contains(&Intent::Produce)
+    {
+        if message.trim().chars().count() >= 24 {
+            intents.push(Intent::Produce);
+        } else {
+            intents.push(Intent::OpenContent);
+        }
+    }
+
+    if intents.is_empty() {
+        if contains_any(&text, &["ouvre", "open", "va sur", "go to"]) {
+            if contains_any(&text, &["video", "vidéo"]) {
+                intents.push(Intent::OpenVideo);
+            } else if contains_any(&text, &["story", "histoire"]) {
+                intents.push(Intent::OpenStory);
+            } else if contains_any(&text, &["mont"]) {
+                intents.push(Intent::OpenEdit);
+            } else if contains_any(&text, &["person"]) {
+                intents.push(Intent::OpenCharacters);
+            } else if contains_any(&text, &["contenu", "content"]) {
+                intents.push(Intent::OpenContent);
+            } else {
+                intents.push(Intent::OpenProduction);
+            }
+        } else if message.trim().chars().count() >= 12 {
+            intents.push(Intent::WriteStory);
+        } else {
+            intents.push(Intent::Help);
+        }
+    }
+
+    intents.dedup();
+    intents
+}
+
+fn extract_prompt(message: &str) -> String {
+    let mut text = message.trim().to_string();
+    let prefixes = [
+        "ask zyliad",
+        "écris une histoire sur",
+        "ecris une histoire sur",
+        "écris l'histoire",
+        "write a story about",
+        "write the story",
+        "produis un film sur",
+        "produis",
+        "génère une vidéo de",
+        "génère",
+        "genere",
+        "generate a video of",
+        "generate",
+        "lance une production sur",
+        "fais un short sur",
+        "crée un contenu sur",
+    ];
+    let lower = text.to_lowercase();
+    for prefix in prefixes {
+        if lower.starts_with(prefix) {
+            text = text[prefix.len()..].trim_start_matches([' ', ':', '-', ',']).to_string();
+            break;
+        }
+    }
+    if text.chars().count() < 12 {
+        message.trim().to_string()
+    } else {
+        text
+    }
+}
+
+fn extract_character(message: &str) -> (String, String) {
+    let lower = message.to_lowercase();
+    let markers = ["personnage", "character"];
+    let mut rest = message.trim().to_string();
+    for marker in markers {
+        if let Some(index) = lower.find(marker) {
+            rest = message[index + marker.len()..]
+                .trim_start_matches([' ', ':', '-', ','])
+                .to_string();
+            break;
+        }
+    }
+    let mut parts = rest.splitn(2, [',', ':']);
+    let name = parts.next().unwrap_or("").trim().to_string();
+    let look = parts.next().unwrap_or(message).trim().to_string();
+    let name = name
+        .split_whitespace()
+        .take(3)
+        .collect::<Vec<_>>()
+        .join(" ");
+    (name, look)
+}
+
+fn detect_format(message: &str) -> &'static str {
+    let text = normalize(message);
+    if contains_any(&text, &["16:9", "16/9", "youtube", "horizontal"]) {
+        "horizontal"
+    } else if contains_any(&text, &["1:1", "1/1", "carre", "square", "publicite", "ads"]) {
+        "square"
+    } else {
+        "vertical"
+    }
+}
+
+fn help_reply(fr: bool) -> String {
+    if fr {
+        "Je suis Ask Zyliad. Depuis ce chat, je peux écrire une histoire, créer un personnage, lancer une production, lister les films, ouvrir le montage et lire vos crédits.".into()
+    } else {
+        "I am Ask Zyliad. From this chat I can write a story, create a character, start a production, list films, open editing, and read your credits.".into()
+    }
+}
+
+fn help_actions(fr: bool) -> Vec<AskAction> {
+    vec![
+        AskAction {
+            label: if fr { "Vidéo".into() } else { "Video".into() },
+            href: "/studio/video".into(),
+        },
+        AskAction {
+            label: if fr { "Storytelling".into() } else { "Storytelling".into() },
+            href: "/studio/story".into(),
+        },
+        AskAction {
+            label: if fr { "Production".into() } else { "Production".into() },
+            href: "/studio/production".into(),
+        },
+        AskAction {
+            label: if fr { "Montage".into() } else { "Edit".into() },
+            href: "/studio/edit".into(),
+        },
+        AskAction {
+            label: if fr { "Personnages".into() } else { "Characters".into() },
+            href: "/studio/characters".into(),
+        },
+        AskAction {
+            label: if fr { "Contenu".into() } else { "Content".into() },
+            href: "/studio/content".into(),
+        },
+    ]
+}
+
+fn suggestions(fr: bool) -> Vec<String> {
+    if fr {
+        vec![
+            "Écris une histoire sur une musicienne dans une gare vide".into(),
+            "Crée le personnage Noam, gardien de phare, manteau ciré".into(),
+            "Liste mes films".into(),
+            "Combien de crédits me reste-t-il ?".into(),
+        ]
+    } else {
+        vec![
+            "Write a story about a musician in an empty station".into(),
+            "Create character Noam, lighthouse keeper, waxed coat".into(),
+            "List my films".into(),
+            "How many credits do I have left?".into(),
+        ]
+    }
+}
+
+fn normalize(value: &str) -> String {
+    value
+        .to_lowercase()
+        .replace('é', "e")
+        .replace('è', "e")
+        .replace('ê', "e")
+        .replace('à', "a")
+        .replace('ù', "u")
+        .replace('ç', "c")
+}
+
+fn contains_any(text: &str, needles: &[&str]) -> bool {
+    needles.iter().any(|needle| text.contains(&normalize(needle)))
+}
+
+fn urlencoding_lite(value: &str) -> String {
+    value
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (byte as char).to_string()
+            }
+            b' ' => "%20".into(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
