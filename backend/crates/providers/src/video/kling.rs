@@ -26,7 +26,10 @@ impl VideoProvider for KlingVideo {
             "duration": request.duration_seconds,
             "aspect_ratio": request.aspect_ratio,
         });
-        let value: serde_json::Value = self.client.post_json("/v1/videos/text2video", &body).await?;
+        let value: serde_json::Value = self
+            .client
+            .post_json("/v1/videos/text2video", &body)
+            .await?;
         let job_id = value["data"]["task_id"]
             .as_str()
             .ok_or_else(|| ProviderError::Response("missing kling task id".into()))?;

@@ -155,7 +155,7 @@ pub struct StoryPreviewRequest {
     pub theme: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct CreateCharacterRequest {
     pub name: String,
     pub appearance: Option<String>,
@@ -284,6 +284,10 @@ pub struct CreateSeriesRequest {
     pub theme: Option<String>,
     pub custom_style: Option<String>,
     pub format: Option<String>,
+    pub image_model: Option<String>,
+    pub video_model: Option<String>,
+    pub subtitles: Option<bool>,
+    pub music: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -313,6 +317,7 @@ pub struct AttachSeriesCharacterRequest {
     pub image_base64: Option<String>,
     pub image_mime: Option<String>,
     pub image_model: Option<String>,
+    pub generate_portrait: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]

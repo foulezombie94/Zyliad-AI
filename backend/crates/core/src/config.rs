@@ -39,12 +39,16 @@ impl Config {
                 .ok()
                 .filter(|v| !v.is_empty()),
             api_bind: env::var("API_BIND").unwrap_or_else(|_| "0.0.0.0:8080".into()),
-            storage_dir: PathBuf::from(env::var("STORAGE_DIR").unwrap_or_else(|_| "./storage".into())),
+            storage_dir: PathBuf::from(
+                env::var("STORAGE_DIR").unwrap_or_else(|_| "./storage".into()),
+            ),
             ffmpeg_path: env::var("FFMPEG_PATH").unwrap_or_else(|_| "ffmpeg".into()),
             cors_origin: env::var("CORS_ORIGIN").unwrap_or_else(|_| "http://localhost:3000".into()),
             openai_api_key: env::var("OPENAI_API_KEY").ok().filter(|v| !v.is_empty()),
             gemini_api_key: env::var("GEMINI_API_KEY").ok().filter(|v| !v.is_empty()),
-            elevenlabs_api_key: env::var("ELEVENLABS_API_KEY").ok().filter(|v| !v.is_empty()),
+            elevenlabs_api_key: env::var("ELEVENLABS_API_KEY")
+                .ok()
+                .filter(|v| !v.is_empty()),
             kling_api_key: env::var("KLING_API_KEY").ok().filter(|v| !v.is_empty()),
             veo_api_key: env::var("VEO_API_KEY").ok().filter(|v| !v.is_empty()),
             webhook_secret: env::var("WEBHOOK_SECRET").ok().filter(|v| !v.is_empty()),

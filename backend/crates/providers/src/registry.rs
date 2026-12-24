@@ -25,7 +25,9 @@ impl ProviderRegistry {
             "kling" => Box::new(KlingVideo::new(
                 config.kling_api_key.clone().unwrap_or_default(),
             )),
-            "veo" => Box::new(VeoVideo::new(config.veo_api_key.clone().unwrap_or_default())),
+            "veo" => Box::new(VeoVideo::new(
+                config.veo_api_key.clone().unwrap_or_default(),
+            )),
             _ => Box::new(LocalVideoProvider),
         };
 

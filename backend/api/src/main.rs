@@ -1,21 +1,10 @@
-mod ask;
-mod characters;
-mod routes;
-mod series;
-mod theme;
-mod sse;
-mod state;
-
 use std::net::SocketAddr;
-use std::sync::Arc;
 
 use axum::http::{HeaderValue, Method};
 use tower_http::cors::{Any, CorsLayer};
 use tracing_subscriber::EnvFilter;
+use zyliad_api::{app, build_state, spawn_editor_poller};
 use zyliad_core::config::Config;
-use zyliad_core::supabase::Supabase;
-
-use crate::state::AppState;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -25,10 +14,7 @@ async fn main() -> anyhow::Result<()> {
 
     let config = Config::from_env()?;
     std::fs::create_dir_all(&config.storage_dir)?;
-    let state = Arc::new(AppState {
-        supabase: Supabase::new(&config),
-        config: config.clone(),
-    });
+    let state = build_state(config.clone());
 
     let cors = CorsLayer::new()
         .allow_origin(
@@ -37,12 +23,24 @@ async fn main() -> anyhow::Result<()> {
                 .parse::<HeaderValue>()
                 .unwrap_or_else(|_| HeaderValue::from_static("http://localhost:3000")),
         )
-        .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE, Method::OPTIONS])
-        .allow_headers(Any);
+        .allow_methods([
+            Method::GET,
+            Method::HEAD,
+            Method::POST,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers(Any)
+        .expose_headers([
+            axum::http::header::CONTENT_RANGE,
+            axum::http::header::ACCEPT_RANGES,
+            axum::http::header::CONTENT_LENGTH,
+            axum::http::header::CONTENT_TYPE,
+        ]);
 
-    let app = routes::router(state)
-        .layer(cors)
-        .layer(axum::extract::DefaultBodyLimit::max(8 * 1024 * 1024));
+    spawn_editor_poller(state.clone());
+    let app = app(state).layer(cors);
     let addr: SocketAddr = config.api_bind.parse()?;
     tracing::info!("Zyliad API listening on {addr}");
     let listener = tokio::net::TcpListener::bind(addr).await?;

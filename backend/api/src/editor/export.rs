@@ -1,0 +1,347 @@
+use crate::editor::disk_fallback as editor_disk;
+use crate::editor::jobs::{
+    load_owned_job, maybe_run_without_service, reclaim_stale_jobs_for_user, spawn_disk_job,
+};
+use crate::routes::{auth, workspace_for, ApiError};
+use crate::state::AppState;
+use axum::body::Body;
+use axum::extract::{Path, State};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::Response;
+use axum::Json;
+use serde::Deserialize;
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use uuid::Uuid;
+use zyliad_core::error::AppError;
+use zyliad_core::supabase::{eq, select_all};
+use zyliad_media::edit::TimelineExport;
+use zyliad_media::editor_runtime::{stage_generation_assets, EditorJobRow};
+
+#[derive(Debug, Deserialize)]
+pub struct StartExportRequest {
+    pub generation_id: Option<Uuid>,
+    pub project_id: Option<Uuid>,
+    pub timeline: TimelineExport,
+}
+
+pub async fn start_export(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(body): Json<StartExportRequest>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    let workspace = workspace_for(&state, &token, user.id).await?;
+    reclaim_stale_jobs_for_user(&state, &token, user.id).await;
+    if body
+        .timeline
+        .tracks
+        .iter()
+        .all(|track| track.clips.is_empty())
+    {
+        return Err(AppError::BadRequest("Ajoute au moins un plan.".into()).into());
+    }
+    if let Some(generation_id) = body.generation_id {
+        let generations: Vec<zyliad_core::models::Generation> = state
+            .supabase
+            .select(
+                &token,
+                "generations",
+                &format!("{}&{}", select_all(), eq("id", generation_id)),
+            )
+            .await?;
+        let generation = generations
+            .into_iter()
+            .next()
+            .ok_or_else(|| AppError::NotFound("Génération introuvable.".into()))?;
+        if generation.workspace_id != workspace.id {
+            return Err(AppError::Forbidden("Génération inaccessible.".into()).into());
+        }
+    }
+
+    let staged = stage_generation_assets(
+        &state.config,
+        &state.supabase,
+        state.editor.runtime.as_ref(),
+        &token,
+        workspace.id,
+        &body.timeline,
+    )
+    .await
+    .map_err(|err| {
+        AppError::BadRequest(format!(
+            "Impossible de préparer les médias de la timeline: {err}"
+        ))
+    })?;
+
+    let job_id = Uuid::new_v4();
+    let insert = state
+        .supabase
+        .insert::<EditorJobRow>(
+            &token,
+            "editor_export_jobs",
+            json!({
+                "id": job_id,
+                "user_id": user.id,
+                "workspace_id": workspace.id,
+                "generation_id": body.generation_id,
+                "project_id": body.project_id,
+                "status": "queued",
+                "progress": 0,
+                "timeline": body.timeline,
+                "staged_sources": staged
+            }),
+        )
+        .await;
+
+    match insert {
+        Ok(_) => {
+            maybe_run_without_service(state.clone(), token, user.id, job_id).await;
+            Ok(Json(
+                json!({ "job_id": job_id, "status": "queued", "duplicate": false }),
+            ))
+        }
+        Err(err) if editor_disk::missing_schema(&err.to_string()) => {
+            let jobs = editor_disk::list_jobs(&state.config)
+                .await
+                .map_err(AppError::from)?;
+            if let Some(existing) = jobs.iter().find(|job| {
+                job.user_id == user.id
+                    && matches!(
+                        job.status.as_str(),
+                        "queued" | "running" | "cancel_requested"
+                    )
+            }) {
+                return Ok(Json(json!({
+                    "job_id": existing.id,
+                    "status": existing.status,
+                    "duplicate": true
+                })));
+            }
+            let job = EditorJobRow {
+                id: job_id,
+                user_id: user.id,
+                workspace_id: workspace.id,
+                generation_id: body.generation_id,
+                project_id: body.project_id,
+                status: "queued".into(),
+                progress: 0.0,
+                elapsed_ms: 0,
+                error: None,
+                timeline: serde_json::to_value(&body.timeline).unwrap_or(json!({})),
+                staged_sources: json!(staged),
+                output_path: None,
+                asset_id: None,
+                duration_seconds: None,
+                attempts: 0,
+                max_attempts: 2,
+            };
+            editor_disk::write_job(&state.config, &job)
+                .await
+                .map_err(AppError::from)?;
+            spawn_disk_job(state.clone(), token, job).await;
+            Ok(Json(
+                json!({ "job_id": job_id, "status": "queued", "duplicate": false }),
+            ))
+        }
+        Err(err) => {
+            let message = err.to_string();
+            if message.contains("editor_export_jobs_one_active_per_user")
+                || message.contains("duplicate")
+                || message.contains("409")
+            {
+                let existing: Vec<EditorJobRow> = state
+                    .supabase
+                    .select(
+                        &token,
+                        "editor_export_jobs",
+                        &format!(
+                            "{}&{}&status=in.(queued,running,cancel_requested)&order=created_at.desc&limit=1",
+                            select_all(),
+                            eq("user_id", user.id)
+                        ),
+                    )
+                    .await?;
+                if let Some(job) = existing.into_iter().next() {
+                    return Ok(Json(json!({
+                        "job_id": job.id,
+                        "status": job.status,
+                        "duplicate": true
+                    })));
+                }
+            }
+            Err(err.into())
+        }
+    }
+}
+
+pub async fn export_status(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    reclaim_stale_jobs_for_user(&state, &token, user.id).await;
+    let mut job = load_owned_job(&state, &token, user.id, id).await?;
+    if job.status == "queued" {
+        let disk_job = editor_disk::job_path(&state.config, job.id).exists()
+            && state.supabase.service_token().is_none();
+        if disk_job {
+            let should_spawn = {
+                let running = state.editor.local_running.lock().await;
+                !running.contains_key(&job.id) && !running.values().any(|owner| *owner == user.id)
+            };
+            if should_spawn {
+                spawn_disk_job(state.clone(), token.clone(), job.clone()).await;
+            }
+        } else {
+            maybe_run_without_service(state.clone(), token.clone(), user.id, job.id).await;
+        }
+        if let Ok(updated) = load_owned_job(&state, &token, user.id, id).await {
+            job = updated;
+        }
+    }
+    Ok(Json(json!({
+        "job_id": job.id,
+        "status": job.status,
+        "progress": job.progress,
+        "elapsed_ms": job.elapsed_ms,
+        "error": job.error,
+        "asset_id": job.asset_id,
+        "duration_seconds": job.duration_seconds
+    })))
+}
+
+pub async fn cancel_export(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    let job = load_owned_job(&state, &token, user.id, id).await?;
+    if matches!(job.status.as_str(), "completed" | "failed" | "cancelled") {
+        return Ok(Json(json!({ "ok": true, "status": job.status })));
+    }
+    let flag = state.editor.cancel_flag(id);
+    flag.store(true, Ordering::Relaxed);
+    let next = if job.status == "queued" {
+        "cancelled"
+    } else {
+        "cancel_requested"
+    };
+    if let Err(err) = state
+        .supabase
+        .update::<EditorJobRow>(
+            &token,
+            "editor_export_jobs",
+            &eq("id", id),
+            json!({
+                "status": next,
+                "updated_at": chrono::Utc::now()
+            }),
+        )
+        .await
+    {
+        if !editor_disk::missing_schema(&err.to_string()) {
+            return Err(err.into());
+        }
+        let mut disk = job;
+        disk.status = next.into();
+        editor_disk::write_job(&state.config, &disk)
+            .await
+            .map_err(AppError::from)?;
+    }
+    Ok(Json(json!({ "ok": true, "status": next })))
+}
+
+pub async fn retry_export(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    let job = load_owned_job(&state, &token, user.id, id).await?;
+    if job.status != "failed" {
+        return Err(
+            AppError::BadRequest("Seul un export en échec peut être relancé.".into()).into(),
+        );
+    }
+    if job.attempts >= job.max_attempts {
+        return Err(AppError::BadRequest("Nombre maximal de tentatives atteint.".into()).into());
+    }
+    start_export(
+        State(state),
+        headers,
+        Json(StartExportRequest {
+            generation_id: job.generation_id,
+            project_id: job.project_id,
+            timeline: serde_json::from_value(job.timeline)
+                .map_err(|err| AppError::BadRequest(err.to_string()))?,
+        }),
+    )
+    .await
+}
+
+pub async fn export_url(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    let job = load_owned_job(&state, &token, user.id, id).await?;
+    if job.status != "completed" {
+        return Err(AppError::BadRequest("Export pas encore prêt.".into()).into());
+    }
+    let path = job
+        .output_path
+        .clone()
+        .ok_or_else(|| AppError::NotFound("Fichier export introuvable.".into()))?;
+    if PathBuf::from(&path).exists() {
+        return Ok(Json(
+            json!({ "url": serde_json::Value::Null, "file": true }),
+        ));
+    }
+    let url = state
+        .editor
+        .runtime
+        .signed_url(&state.supabase, &token, &path, 180)
+        .await
+        .map_err(AppError::from)?;
+    Ok(Json(json!({ "url": url, "expires_in": 180 })))
+}
+
+pub async fn export_file(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Response, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    let job = load_owned_job(&state, &token, user.id, id).await?;
+    if job.status != "completed" {
+        return Err(AppError::BadRequest("Export pas encore prêt.".into()).into());
+    }
+    let path = job
+        .output_path
+        .ok_or_else(|| AppError::NotFound("Fichier export introuvable.".into()))?;
+    if PathBuf::from(&path).exists() {
+        return crate::http_range_stream::stream_file(
+            PathBuf::from(&path).as_path(),
+            "video/mp4",
+            &headers,
+        )
+        .await;
+    }
+    let url = state
+        .editor
+        .runtime
+        .signed_url(&state.supabase, &token, &path, 60)
+        .await
+        .map_err(AppError::from)?;
+    Ok(Response::builder()
+        .status(StatusCode::TEMPORARY_REDIRECT)
+        .header(header::LOCATION, url)
+        .body(Body::empty())
+        .unwrap())
+}

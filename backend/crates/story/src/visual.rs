@@ -23,7 +23,8 @@ pub fn direct_visuals(brief: &ProductionBrief) -> VisualDirection {
         },
         palette: "ambre, encre, ivoire, accent lime discret".into(),
         composition: "règle des tiers, sujet lisible, avant-plan présent".into(),
-        camera_language: "plans larges d'établissement, gros plans d'émotion, mouvements lents".into(),
+        camera_language: "plans larges d'établissement, gros plans d'émotion, mouvements lents"
+            .into(),
         depth_of_field: "faible sur les gros plans, plus large sur les plans d'ensemble".into(),
         cinematic_style: brief.visual_style.clone(),
         sets: "décors concrets, textures réelles, peu d'éléments inutiles".into(),

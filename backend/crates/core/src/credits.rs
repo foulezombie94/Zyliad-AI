@@ -53,7 +53,9 @@ pub async fn append_entry(
 
     match result {
         Ok(_) => Ok(next),
-        Err(AppError::BadRequest(message)) if message.contains("duplicate") || message.contains("23505") => {
+        Err(AppError::BadRequest(message))
+            if message.contains("duplicate") || message.contains("23505") =>
+        {
             current_balance(supabase, token, workspace_id).await
         }
         Err(err) => Err(err),

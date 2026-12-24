@@ -2,6 +2,7 @@
 name = "zyliad-api"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
@@ -22,3 +23,6 @@ zyliad-core.workspace = true
 zyliad-media.workspace = true
 zyliad-providers.workspace = true
 zyliad-story.workspace = true
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

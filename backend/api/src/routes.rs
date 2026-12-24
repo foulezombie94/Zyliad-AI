@@ -1,19 +1,18 @@
 use std::sync::Arc;
 
-use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router};
+use base64::Engine;
 use serde_json::json;
 use uuid::Uuid;
 use zyliad_core::credits::{current_balance, reserve};
 use zyliad_core::error::AppError;
 use zyliad_core::models::{
-    Asset, CreateProjectRequest, CreditEntry, Generation,
-    MeResponse, Notification, PatchShotRequest, Profile, Project, ProviderJob, StoryPreviewRequest,
-    Workspace,
+    Asset, CreateProjectRequest, CreditEntry, Generation, MeResponse, Notification,
+    PatchShotRequest, Profile, Project, ProviderJob, StoryPreviewRequest, Workspace,
 };
 use zyliad_core::moderation::validate_prompt;
 use zyliad_core::supabase::{eq, order_desc, select_all};
@@ -24,7 +23,7 @@ use zyliad_media::pipeline::{
 use zyliad_media::storage::LocalStorage;
 use zyliad_providers::ProviderRegistry;
 
-use crate::sse::generation_events;
+use crate::sse::{generation_events, generation_events_ticket};
 use crate::state::AppState;
 
 pub fn router(state: Arc<AppState>) -> Router {
@@ -37,17 +36,22 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/projects/{id}/generations", get(list_generations))
         .route("/v1/generations/{id}", get(get_generation))
         .route("/v1/generations/{id}/events", get(generation_events))
+        .route(
+            "/v1/generations/{id}/events-ticket",
+            get(generation_events_ticket),
+        )
         .route("/v1/generations/{id}/assets", get(list_generation_assets))
         .route("/v1/generations/{id}/cancel", post(cancel))
-        .route("/v1/generations/{id}/reassemble", post(reassemble_generation))
+        .route(
+            "/v1/generations/{id}/reassemble",
+            post(reassemble_generation),
+        )
+        .route("/v1/generations/{id}/edit", post(edit_generation))
         .route(
             "/v1/generations/{id}/shots/{shot_id}/regenerate",
             post(regenerate_shot),
         )
-        .route(
-            "/v1/generations/{id}/shots/{shot_id}",
-            patch(patch_shot),
-        )
+        .route("/v1/generations/{id}/shots/{shot_id}", patch(patch_shot))
         .route("/v1/story/preview", post(preview_story))
         .route("/v1/ask", post(crate::ask::ask))
         .route(
@@ -62,17 +66,26 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/v1/characters/{id}/portrait",
             post(crate::characters::regenerate_portrait),
         )
-        .route("/v1/series", get(crate::series::list_series).post(crate::series::create_series))
+        .route(
+            "/v1/series",
+            get(crate::series::list_series).post(crate::series::create_series),
+        )
         .route(
             "/v1/series/{id}",
             get(crate::series::get_series).patch(crate::series::patch_series),
         )
-        .route("/v1/series/{id}/characters", post(crate::series::attach_character))
+        .route(
+            "/v1/series/{id}/characters",
+            post(crate::series::attach_character),
+        )
         .route(
             "/v1/series/{id}/characters/{character_id}",
             delete(crate::series::detach_character),
         )
-        .route("/v1/series/{id}/episodes", post(crate::series::create_episode))
+        .route(
+            "/v1/series/{id}/episodes",
+            post(crate::series::create_episode),
+        )
         .route(
             "/v1/series/{id}/episodes/{episode_id}",
             get(crate::series::get_episode).patch(crate::series::patch_episode),
@@ -91,7 +104,37 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/notifications", get(list_notifications))
         .route("/v1/notifications/{id}/read", post(read_notification))
         .route("/v1/assets/{id}/file", get(asset_file))
+        .route("/v1/assets/{id}/playback", get(asset_playback))
         .route("/v1/webhooks/{provider}", post(webhook))
+        .route("/v1/editor/uploads", post(crate::editor::upload_media))
+        .route(
+            "/v1/editor/uploads/{id}/url",
+            get(crate::editor::upload_url),
+        )
+        .route(
+            "/v1/editor/uploads/{id}/file",
+            get(crate::editor::upload_file),
+        )
+        .route("/v1/editor/docs/{key}", get(crate::editor::load_document))
+        .route("/v1/editor/docs", post(crate::editor::save_document))
+        .route("/v1/editor/exports", post(crate::editor::start_export))
+        .route("/v1/editor/exports/{id}", get(crate::editor::export_status))
+        .route(
+            "/v1/editor/exports/{id}/cancel",
+            post(crate::editor::cancel_export),
+        )
+        .route(
+            "/v1/editor/exports/{id}/retry",
+            post(crate::editor::retry_export),
+        )
+        .route(
+            "/v1/editor/exports/{id}/url",
+            get(crate::editor::export_url),
+        )
+        .route(
+            "/v1/editor/exports/{id}/file",
+            get(crate::editor::export_file),
+        )
         .with_state(state)
 }
 
@@ -102,7 +145,11 @@ async fn me(
     let (token, user) = auth(&state, &headers).await?;
     let profiles: Vec<Profile> = state
         .supabase
-        .select(&token, "profiles", &format!("{}&{}", select_all(), eq("id", user.id)))
+        .select(
+            &token,
+            "profiles",
+            &format!("{}&{}", select_all(), eq("id", user.id)),
+        )
         .await?;
     let workspace = workspace_for(&state, &token, user.id).await?;
     let credits = current_balance(&state.supabase, &token, workspace.id).await?;
@@ -170,7 +217,11 @@ async fn get_project(
     let (token, _) = auth(&state, &headers).await?;
     let rows: Vec<Project> = state
         .supabase
-        .select(&token, "projects", &format!("{}&{}", select_all(), eq("id", id)))
+        .select(
+            &token,
+            "projects",
+            &format!("{}&{}", select_all(), eq("id", id)),
+        )
         .await?;
     rows.into_iter()
         .next()
@@ -178,15 +229,119 @@ async fn get_project(
         .ok_or_else(|| AppError::NotFound("Projet introuvable".into()).into())
 }
 
+#[derive(Debug, Default, serde::Deserialize)]
+struct GenerateRequest {
+    image_model: Option<String>,
+    video_model: Option<String>,
+    music: Option<bool>,
+    music_base64: Option<String>,
+    music_mime: Option<String>,
+}
+
+fn normalize_image_model(model: Option<&str>) -> &'static str {
+    match model.unwrap_or("nano-banana") {
+        "nano-banana-pro" => "nano-banana-pro",
+        "seedream" => "seedream",
+        "gpt-image" => "gpt-image",
+        "wan-2-7" => "wan-2-7",
+        _ => "nano-banana",
+    }
+}
+
+fn decode_music(raw: &str) -> Result<Vec<u8>, AppError> {
+    let payload = raw.split(',').next_back().unwrap_or(raw).trim();
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(payload)
+        .map_err(|_| AppError::BadRequest("Musique illisible.".into()))?;
+    if bytes.is_empty() {
+        return Err(AppError::BadRequest("Fichier musique vide.".into()));
+    }
+    if bytes.len() > 15 * 1024 * 1024 {
+        return Err(AppError::BadRequest("La musique dépasse 15 Mo.".into()));
+    }
+    Ok(bytes)
+}
+
+fn music_extension(mime: Option<&str>) -> Result<&'static str, AppError> {
+    match mime.unwrap_or("") {
+        "audio/mpeg" | "audio/mp3" => Ok("mp3"),
+        "audio/wav" | "audio/x-wav" | "audio/wave" => Ok("wav"),
+        "audio/mp4" | "audio/x-m4a" => Ok("m4a"),
+        "audio/aac" | "audio/x-aac" => Ok("aac"),
+        "audio/ogg" => Ok("ogg"),
+        _ => Err(AppError::BadRequest(
+            "Formats acceptés : MP3, WAV, M4A, AAC, OGG.".into(),
+        )),
+    }
+}
+
+fn ffprobe_path(ffmpeg: &str) -> String {
+    if let Some(stripped) = ffmpeg.strip_suffix("ffmpeg.exe") {
+        format!("{stripped}ffprobe.exe")
+    } else if let Some(stripped) = ffmpeg.strip_suffix("ffmpeg") {
+        format!("{stripped}ffprobe")
+    } else {
+        "ffprobe".into()
+    }
+}
+
+async fn music_duration_seconds(ffprobe: &str, path: &std::path::Path) -> Result<f64, AppError> {
+    let output = tokio::process::Command::new(ffprobe)
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            path.to_str().unwrap_or_default(),
+        ])
+        .kill_on_drop(true)
+        .output();
+    let output = tokio::time::timeout(std::time::Duration::from_secs(8), output)
+        .await
+        .map_err(|_| AppError::BadRequest("Lecture de la durée musicale trop longue.".into()))?
+        .map_err(|_| AppError::BadRequest("Impossible de lire la durée de la musique.".into()))?;
+    if !output.status.success() {
+        return Err(AppError::BadRequest(
+            "Impossible de lire la durée de la musique.".into(),
+        ));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.trim()
+        .parse::<f64>()
+        .map_err(|_| AppError::BadRequest("Impossible de lire la durée de la musique.".into()))
+}
+
+fn normalize_video_model(model: Option<&str>) -> &'static str {
+    match model.unwrap_or("veo-31-fast") {
+        "grok-imagine" => "grok-imagine",
+        "grok-imagine-15" => "grok-imagine-15",
+        "veo-31-lite" => "veo-31-lite",
+        "veo-31-quality" => "veo-31-quality",
+        "seedance-2" => "seedance-2",
+        "seedance-2-fast" => "seedance-2-fast",
+        "seedance-2-mini" => "seedance-2-mini",
+        "happyhorse-11" => "happyhorse-11",
+        _ => "veo-31-fast",
+    }
+}
+
 async fn generate(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
     Path(id): Path<Uuid>,
+    body: Option<Json<GenerateRequest>>,
 ) -> Result<Json<Generation>, ApiError> {
+    let settings = body.map(|Json(value)| value).unwrap_or_default();
     let (token, user) = auth(&state, &headers).await?;
     let projects: Vec<Project> = state
         .supabase
-        .select(&token, "projects", &format!("{}&{}", select_all(), eq("id", id)))
+        .select(
+            &token,
+            "projects",
+            &format!("{}&{}", select_all(), eq("id", id)),
+        )
         .await?;
     let project = projects
         .into_iter()
@@ -216,14 +371,62 @@ async fn generate(
                 "progress_total": 12,
                 "prompt": project.prompt,
                 "estimated_credits": 24,
-                "reserved_credits": 24
+                "reserved_credits": 24,
+                "production_plan": {
+                    "image_model": normalize_image_model(settings.image_model.as_deref()),
+                    "video_model": normalize_video_model(settings.video_model.as_deref()),
+                    "subtitles": true,
+                    "music": settings.music.unwrap_or(true)
+                }
             }),
         )
         .await?;
-    let generation = rows
+    let mut generation = rows
         .into_iter()
         .next()
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("generation insert failed")))?;
+
+    if let Some(raw) = settings
+        .music_base64
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        let bytes = decode_music(raw)?;
+        let ext = music_extension(settings.music_mime.as_deref())?;
+        let key = format!(
+            "{}/{}/music/custom.{ext}",
+            project.workspace_id, generation.id
+        );
+        let storage = LocalStorage::new(&state.config).map_err(AppError::from)?;
+        let path = storage.ensure_parent(&key).map_err(AppError::from)?;
+        tokio::fs::write(&path, bytes)
+            .await
+            .map_err(|err| AppError::Other(err.into()))?;
+        let duration =
+            music_duration_seconds(&ffprobe_path(&state.config.ffmpeg_path), &path).await?;
+        if duration > 600.0 {
+            let _ = tokio::fs::remove_file(&path).await;
+            return Err(AppError::BadRequest("La musique dépasse 10 minutes.".into()).into());
+        }
+        let mut plan = generation
+            .production_plan
+            .clone()
+            .unwrap_or_else(|| json!({}));
+        plan["music"] = json!(true);
+        plan["music_path"] = json!(key);
+        let updated: Vec<Generation> = state
+            .supabase
+            .update(
+                &token,
+                "generations",
+                &eq("id", generation.id),
+                json!({ "production_plan": plan }),
+            )
+            .await?;
+        if let Some(row) = updated.into_iter().next() {
+            generation = row;
+        }
+    }
 
     reserve(
         &state.supabase,
@@ -270,7 +473,12 @@ async fn list_generations(
         .select(
             &token,
             "generations",
-            &format!("{}&{}&{}", select_all(), eq("project_id", id), order_desc("created_at")),
+            &format!(
+                "{}&{}&{}",
+                select_all(),
+                eq("project_id", id),
+                order_desc("created_at")
+            ),
         )
         .await?;
     Ok(Json(rows))
@@ -296,7 +504,12 @@ async fn list_generation_assets(
         .select(
             &token,
             "assets",
-            &format!("{}&{}&{}", select_all(), eq("generation_id", id), order_desc("created_at")),
+            &format!(
+                "{}&{}&{}",
+                select_all(),
+                eq("generation_id", id),
+                order_desc("created_at")
+            ),
         )
         .await?;
     Ok(Json(rows))
@@ -316,7 +529,12 @@ async fn regenerate_shot(
         generation.workspace_id,
         "shot.regenerate",
         json!({ "shot_id": shot_id }),
-        format!("regen-{}-{}-{}", generation.id, shot_id, chrono::Utc::now().timestamp()),
+        format!(
+            "regen-{}-{}-{}",
+            generation.id,
+            shot_id,
+            chrono::Utc::now().timestamp()
+        ),
     )
     .await;
     spawn_or_defer(
@@ -380,11 +598,158 @@ async fn reassemble_generation(
         generation.workspace_id,
         "generation.reassemble",
         json!({ "generation_id": generation.id }),
-        format!("reassemble-{}-{}", generation.id, chrono::Utc::now().timestamp()),
+        format!(
+            "reassemble-{}-{}",
+            generation.id,
+            chrono::Utc::now().timestamp()
+        ),
     )
     .await;
     spawn_or_defer(&state, token, generation.id, JobKind::Reassemble);
     Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct EditClipRequest {
+    shot_id: String,
+    in_point: f64,
+    out_point: f64,
+    dialogue: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct EditRequest {
+    clips: Vec<EditClipRequest>,
+    voice_volume: Option<f32>,
+    music_volume: Option<f32>,
+    voice_muted: Option<bool>,
+    music_muted: Option<bool>,
+    subtitles: Option<bool>,
+}
+
+async fn edit_generation(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(body): Json<EditRequest>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let (token, _) = auth(&state, &headers).await?;
+    let generation = load_generation(&state, &token, id).await?;
+    if body.clips.is_empty() {
+        return Err(AppError::BadRequest("Ajoute au moins un plan.".into()).into());
+    }
+    if body.clips.len() > 40 {
+        return Err(AppError::BadRequest("Trop de plans dans le montage.".into()).into());
+    }
+
+    let assets: Vec<Asset> = state
+        .supabase
+        .select(
+            &token,
+            "assets",
+            &format!("{}&{}", select_all(), eq("generation_id", id)),
+        )
+        .await?;
+    let storage = LocalStorage::new(&state.config).map_err(AppError::from)?;
+    let mut clips = Vec::new();
+    for clip in &body.clips {
+        if clip.out_point - clip.in_point < 0.1 || clip.in_point < 0.0 {
+            return Err(AppError::BadRequest("Coupe invalide.".into()).into());
+        }
+        let video = assets
+            .iter()
+            .find(|asset| {
+                asset.kind == "video" && asset.shot_id.as_deref() == Some(clip.shot_id.as_str())
+            })
+            .ok_or_else(|| AppError::BadRequest(format!("Plan {} introuvable.", clip.shot_id)))?;
+        let voice = assets.iter().find(|asset| {
+            asset.kind == "audio" && asset.shot_id.as_deref() == Some(clip.shot_id.as_str())
+        });
+        clips.push(zyliad_media::edit::EditClip {
+            video_path: storage.path_for(&video.storage_key),
+            voice_path: voice.map(|asset| storage.path_for(&asset.storage_key)),
+            in_point: clip.in_point,
+            out_point: clip.out_point,
+            dialogue: clip.dialogue.clone().unwrap_or_default(),
+        });
+    }
+
+    let music_path = generation
+        .production_plan
+        .as_ref()
+        .and_then(|plan| plan.get("music_path"))
+        .and_then(|value| value.as_str())
+        .map(|key| storage.path_for(key))
+        .filter(|path| path.exists());
+
+    let export_id = Uuid::new_v4();
+    let export_key = format!(
+        "{}/{}/edits/{export_id}.mp4",
+        generation.workspace_id, generation.id
+    );
+    let export_path = storage.ensure_parent(&export_key).map_err(AppError::from)?;
+    let voice_volume = body.voice_volume.unwrap_or(1.0);
+    let music_volume = body.music_volume.unwrap_or(0.22);
+    let music_muted = body.music_muted.unwrap_or(false);
+    let voice_muted = body.voice_muted.unwrap_or(false);
+    let subtitles = body.subtitles.unwrap_or(true);
+    let ffmpeg = state.config.ffmpeg_path.clone();
+    let storage_provider = storage.provider_name().to_string();
+    let bg_state = state.clone();
+    let bg_token = token.clone();
+    let bg_generation = generation.clone();
+    let bg_export_key = export_key.clone();
+
+    tokio::spawn(async move {
+        let duration = match zyliad_media::edit::render_edit(zyliad_media::edit::EditRender {
+            ffmpeg: &ffmpeg,
+            clips: &clips,
+            output: &export_path,
+            voice_volume,
+            music_volume,
+            music_muted,
+            voice_muted,
+            music_path: music_path.as_deref(),
+            subtitles,
+        })
+        .await
+        {
+            Ok(duration) => duration,
+            Err(err) => {
+                tracing::error!("edit render failed: {err:?}");
+                return;
+            }
+        };
+
+        let inserted = bg_state
+            .supabase
+            .insert::<Asset>(
+                &bg_token,
+                "assets",
+                json!({
+                    "workspace_id": bg_generation.workspace_id,
+                    "project_id": bg_generation.project_id,
+                    "generation_id": bg_generation.id,
+                    "kind": "export",
+                    "role": "edit",
+                    "storage_provider": storage_provider,
+                    "storage_key": bg_export_key,
+                    "mime_type": "video/mp4",
+                    "duration_ms": (duration * 1000.0).round() as i32
+                }),
+            )
+            .await;
+        if let Err(err) = inserted {
+            tracing::error!("edit asset insert failed: {err:?}");
+        }
+    });
+
+    Ok(Json(json!({
+        "ok": true,
+        "status": "running",
+        "editing": true,
+        "generation": generation
+    })))
 }
 
 async fn cancel(
@@ -395,7 +760,7 @@ async fn cancel(
     let (token, _) = auth(&state, &headers).await?;
     cancel_generation(&state.supabase, &token, id)
         .await
-        .map_err(|e| AppError::Other(e))?;
+        .map_err(AppError::Other)?;
     Ok(Json(json!({ "ok": true, "status": "cancelled" })))
 }
 
@@ -451,7 +816,12 @@ async fn list_notifications(
         .select(
             &token,
             "notifications",
-            &format!("{}&{}&{}", select_all(), eq("user_id", user.id), order_desc("created_at")),
+            &format!(
+                "{}&{}&{}",
+                select_all(),
+                eq("user_id", user.id),
+                order_desc("created_at")
+            ),
         )
         .await?;
     Ok(Json(rows))
@@ -478,7 +848,51 @@ async fn read_notification(
 #[derive(serde::Deserialize)]
 struct FileQuery {
     access_token: Option<String>,
+    ticket: Option<String>,
+    #[allow(dead_code)]
     w: Option<u32>,
+}
+
+async fn asset_playback(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    let rows: Vec<Asset> = state
+        .supabase
+        .select(
+            &token,
+            "assets",
+            &format!("{}&{}", select_all(), eq("id", id)),
+        )
+        .await?;
+    let asset = rows
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::NotFound("Asset introuvable".into()))?;
+    let workspace = workspace_for(&state, &token, user.id).await?;
+    if asset.workspace_id != workspace.id {
+        return Err(AppError::Forbidden("Asset inaccessible.".into()).into());
+    }
+    let mime = asset
+        .mime_type
+        .clone()
+        .unwrap_or_else(|| "application/octet-stream".into());
+    let ticket = state
+        .tickets
+        .issue(
+            asset.id,
+            user.id,
+            asset.workspace_id,
+            asset.storage_key,
+            mime,
+        )
+        .await;
+    Ok(Json(json!({
+        "url": format!("/v1/assets/{}/file?ticket={ticket}", asset.id),
+        "expires_in": 180
+    })))
 }
 
 async fn asset_file(
@@ -487,75 +901,49 @@ async fn asset_file(
     Query(query): Query<FileQuery>,
     Path(id): Path<Uuid>,
 ) -> Result<Response, ApiError> {
-    let token = if let Some(token) = query.access_token {
-        state.supabase.user_from_token(&token).await?;
-        token
-    } else {
-        auth(&state, &headers).await?.0
-    };
+    if query.access_token.is_some() {
+        return Err(
+            AppError::Unauthorized("Les JWT ne sont pas acceptés en query string.".into()).into(),
+        );
+    }
+    if let Some(ticket) = query.ticket.as_deref() {
+        let ticket = state
+            .tickets
+            .redeem(ticket, id)
+            .await
+            .ok_or_else(|| AppError::Unauthorized("Ticket de lecture invalide.".into()))?;
+        let storage = LocalStorage::new(&state.config).map_err(AppError::from)?;
+        return crate::http_range_stream::stream_file(
+            &storage.path_for(&ticket.storage_key),
+            &ticket.mime,
+            &headers,
+        )
+        .await;
+    }
+    let (token, user) = auth(&state, &headers).await?;
     let rows: Vec<Asset> = state
         .supabase
-        .select(&token, "assets", &format!("{}&{}", select_all(), eq("id", id)))
+        .select(
+            &token,
+            "assets",
+            &format!("{}&{}", select_all(), eq("id", id)),
+        )
         .await?;
     let asset = rows
         .into_iter()
         .next()
         .ok_or_else(|| AppError::NotFound("Asset introuvable".into()))?;
+    let workspace = workspace_for(&state, &token, user.id).await?;
+    if asset.workspace_id != workspace.id {
+        return Err(AppError::Forbidden("Asset inaccessible.".into()).into());
+    }
     let storage = LocalStorage::new(&state.config).map_err(AppError::from)?;
     let mime = asset
         .mime_type
         .clone()
         .unwrap_or_else(|| "application/octet-stream".into());
-    let width = query.w.filter(|value| matches!(value, 160 | 360 | 720 | 1080));
-    let (bytes, content_type) = if mime.starts_with("image/") {
-        if let Some(width) = width {
-            let resized_key = format!("{}.w{width}.jpg", asset.storage_key);
-            let resized_path = storage.ensure_parent(&resized_key).map_err(AppError::from)?;
-            if !storage.exists(&resized_key) {
-                zyliad_media::ffmpeg::run_ffmpeg(
-                    &state.config.ffmpeg_path,
-                    &[
-                        "-y",
-                        "-i",
-                        storage.path_for(&asset.storage_key).to_str().unwrap_or_default(),
-                        "-vf",
-                        &format!("scale={width}:-2:flags=lanczos"),
-                        "-q:v",
-                        "3",
-                        resized_path.to_str().unwrap_or_default(),
-                    ],
-                    "asset resize",
-                )
-                .await
-                .map_err(AppError::from)?;
-            }
-            (
-                tokio::fs::read(&resized_path)
-                    .await
-                    .map_err(|e| AppError::NotFound(e.to_string()))?,
-                "image/jpeg".to_string(),
-            )
-        } else {
-            (
-                tokio::fs::read(storage.path_for(&asset.storage_key))
-                    .await
-                    .map_err(|e| AppError::NotFound(e.to_string()))?,
-                mime,
-            )
-        }
-    } else {
-        (
-            tokio::fs::read(storage.path_for(&asset.storage_key))
-                .await
-                .map_err(|e| AppError::NotFound(e.to_string()))?,
-            mime,
-        )
-    };
-    Ok(Response::builder()
-        .header(header::CONTENT_TYPE, content_type)
-        .header(header::CACHE_CONTROL, "private, max-age=86400")
-        .body(Body::from(bytes))
-        .unwrap())
+    crate::http_range_stream::stream_file(&storage.path_for(&asset.storage_key), &mime, &headers)
+        .await
 }
 
 async fn webhook(
@@ -623,10 +1011,21 @@ async fn webhook(
         }
     }
 
-    Ok(Json(json!({ "ok": true, "provider": provider, "event_id": event_id })))
+    Ok(Json(
+        json!({ "ok": true, "provider": provider, "event_id": event_id }),
+    ))
 }
 
-pub(crate) async fn workspace_for(state: &AppState, token: &str, user_id: Uuid) -> Result<Workspace, AppError> {
+#[derive(Debug, serde::Deserialize)]
+struct WorkspaceMember {
+    workspace_id: Uuid,
+}
+
+pub(crate) async fn workspace_for(
+    state: &AppState,
+    token: &str,
+    user_id: Uuid,
+) -> Result<Workspace, AppError> {
     let workspaces: Vec<Workspace> = state
         .supabase
         .select(
@@ -635,13 +1034,41 @@ pub(crate) async fn workspace_for(state: &AppState, token: &str, user_id: Uuid) 
             &format!("{}&{}", select_all(), eq("owner_id", user_id)),
         )
         .await?;
-    workspaces
+    if let Some(workspace) = workspaces.into_iter().next() {
+        return Ok(workspace);
+    }
+
+    let members: Vec<WorkspaceMember> = state
+        .supabase
+        .select(
+            token,
+            "workspace_members",
+            &format!("{}&{}", select_all(), eq("user_id", user_id)),
+        )
+        .await
+        .unwrap_or_default();
+    let Some(member) = members.into_iter().next() else {
+        return Err(AppError::NotFound("Workspace introuvable".into()));
+    };
+    let member_workspaces: Vec<Workspace> = state
+        .supabase
+        .select(
+            token,
+            "workspaces",
+            &format!("{}&{}", select_all(), eq("id", member.workspace_id)),
+        )
+        .await?;
+    member_workspaces
         .into_iter()
         .next()
         .ok_or_else(|| AppError::NotFound("Workspace introuvable".into()))
 }
 
-async fn load_generation(state: &AppState, token: &str, id: Uuid) -> Result<Generation, AppError> {
+pub(crate) async fn load_generation(
+    state: &AppState,
+    token: &str,
+    id: Uuid,
+) -> Result<Generation, AppError> {
     let rows: Vec<Generation> = state
         .supabase
         .select(
@@ -687,7 +1114,12 @@ pub(crate) enum JobKind {
     Regenerate(String),
 }
 
-pub(crate) fn spawn_or_defer(state: &Arc<AppState>, token: String, generation_id: Uuid, kind: JobKind) {
+pub(crate) fn spawn_or_defer(
+    state: &Arc<AppState>,
+    token: String,
+    generation_id: Uuid,
+    kind: JobKind,
+) {
     if state.supabase.service_token().is_some() {
         return;
     }
@@ -742,7 +1174,8 @@ impl From<AppError> for ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let status = StatusCode::from_u16(self.0.status_code()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        let status =
+            StatusCode::from_u16(self.0.status_code()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
         (status, self.0.to_string()).into_response()
     }
 }

@@ -44,12 +44,54 @@ pub fn storyboard_from_story(
     visual: &VisualDirection,
 ) -> Storyboard {
     let beats: Vec<(i32, i32, String, &str, &str, &str)> = vec![
-        (1, 1, story.hook.clone(), "plan large d'ouverture", "émerveillement", "voice_over"),
-        (1, 2, story.beginning.clone(), "travelling avant", "curiosité", "voice_over"),
-        (2, 3, story.conflict.clone(), "contre-plongée", "tension", "voice_over"),
-        (2, 4, "Le personnage hésite, puis avance.".into(), "gros plan", "doute", "lipsync"),
-        (3, 5, story.climax.clone(), "caméra à l'épaule", "courage", "lipsync"),
-        (3, 6, story.resolution.clone(), "plan large final", "apaisement", "voice_over"),
+        (
+            1,
+            1,
+            story.hook.clone(),
+            "plan large d'ouverture",
+            "émerveillement",
+            "voice_over",
+        ),
+        (
+            1,
+            2,
+            story.beginning.clone(),
+            "travelling avant",
+            "curiosité",
+            "voice_over",
+        ),
+        (
+            2,
+            3,
+            story.conflict.clone(),
+            "contre-plongée",
+            "tension",
+            "voice_over",
+        ),
+        (
+            2,
+            4,
+            "Le personnage hésite, puis avance.".into(),
+            "gros plan",
+            "doute",
+            "lipsync",
+        ),
+        (
+            3,
+            5,
+            story.climax.clone(),
+            "caméra à l'épaule",
+            "courage",
+            "lipsync",
+        ),
+        (
+            3,
+            6,
+            story.resolution.clone(),
+            "plan large final",
+            "apaisement",
+            "voice_over",
+        ),
     ];
 
     Storyboard {

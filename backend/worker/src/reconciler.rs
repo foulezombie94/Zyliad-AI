@@ -4,6 +4,8 @@ use zyliad_core::supabase::{eq, select_all, Supabase};
 use zyliad_media::pipeline::fail_generation;
 use zyliad_providers::ProviderRegistry;
 
+use crate::jobs::{generation_is_stuck, lock_is_fresh, status_after_stale_lock};
+
 pub async fn reconcile(config: &Config, supabase: &Supabase, token: &str) -> anyhow::Result<()> {
     reconcile_provider_jobs(config, supabase, token).await?;
     reconcile_stuck_jobs(supabase, token).await?;
@@ -20,7 +22,10 @@ async fn reconcile_provider_jobs(
         .select(
             token,
             "provider_jobs",
-            &format!("{}&status=in.(submitted,processing,unknown)&limit=20", select_all()),
+            &format!(
+                "{}&status=in.(submitted,processing,unknown)&limit=20",
+                select_all()
+            ),
         )
         .await
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
@@ -68,30 +73,25 @@ async fn reconcile_stuck_jobs(supabase: &Supabase, token: &str) -> anyhow::Resul
         .await
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
-    let cutoff = chrono::Utc::now() - chrono::Duration::minutes(15);
+    let now = chrono::Utc::now();
     for job in jobs {
-        if job.locked_at.map(|locked| locked > cutoff).unwrap_or(false) {
+        if lock_is_fresh(job.locked_at, now) {
             continue;
         }
-        if job.attempts >= 2 {
-            let _ = supabase
-                .update::<serde_json::Value>(
-                    token,
-                    "jobs",
-                    &eq("id", job.id),
-                    serde_json::json!({ "status": "failed", "last_error": "job bloqué" }),
-                )
-                .await;
+        let status = status_after_stale_lock(job.attempts);
+        let last_error = if status == "failed" {
+            "job bloqué"
         } else {
-            let _ = supabase
-                .update::<serde_json::Value>(
-                    token,
-                    "jobs",
-                    &eq("id", job.id),
-                    serde_json::json!({ "status": "queued", "last_error": "reconciler requeue" }),
-                )
-                .await;
-        }
+            "reconciler requeue"
+        };
+        let _ = supabase
+            .update::<serde_json::Value>(
+                token,
+                "jobs",
+                &eq("id", job.id),
+                serde_json::json!({ "status": status, "last_error": last_error }),
+            )
+            .await;
     }
     Ok(())
 }
@@ -109,9 +109,9 @@ async fn reconcile_stuck_generations(supabase: &Supabase, token: &str) -> anyhow
         .await
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
-    let cutoff = chrono::Utc::now() - chrono::Duration::minutes(20);
+    let now = chrono::Utc::now();
     for generation in generations {
-        if generation.created_at < cutoff {
+        if generation_is_stuck(generation.created_at, now) {
             fail_generation(
                 supabase,
                 token,

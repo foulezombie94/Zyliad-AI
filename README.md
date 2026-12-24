@@ -1,45 +1,139 @@
 # Zyliad AI
 
-Studio de production vidéo IA : un prompt devient un film de 30 secondes.
+Studio de production vidéo : un prompt devient un film (durée par défaut 30 secondes). L’interface est en français et en anglais.
 
-## Stack V1
+## Stack
 
-- Frontend : Next.js + TypeScript + Tailwind
-- Backend : Rust + Axum
-- Base et auth : Supabase (`ZILAD`)
-- Média : FFmpeg
-- Temps réel : SSE
+- Frontend : Next.js 16, TypeScript, Tailwind
+- Backend : Rust, Axum (`zyliad-api`) et worker (`zyliad-worker`)
+- Base, auth et (avec clé service) stockage éditeur : Supabase
+- Média : FFmpeg et ffprobe
+- Temps réel : SSE sur la progression des générations
 
-## Lancer en local
+Sans clés IA, le backend produit quand même un film local : scénario, plans FFmpeg, voix Windows, mixage et export. Les fichiers de génération restent sur disque (`STORAGE_DIR`).
 
-1. Frontend
+Les sélecteurs de modèles de l’UI (Nano Banana, Veo 3.1, Claude, Whisper, etc.) ne sont **pas tous branchés** sur les providers runtime. Le runtime choisit les providers d’après les variables d’environnement. Détail dans [docs/PRODUCT.md](docs/PRODUCT.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-```bash
-cd frontend
-pnpm install
-pnpm dev
+## Prérequis
+
+- **Node.js** 20 ou plus récent, et **pnpm** (le frontend déclare `pnpm@12.26.0`)
+- **Rust** stable (`rustc` / `cargo`), édition 2021
+- **FFmpeg** et **ffprobe** dans le `PATH` (ou un chemin via `FFMPEG_PATH` ; ffprobe est cherché à côté de ffmpeg)
+- Un projet **Supabase** déjà provisionné (auth + tables métier). Le dépôt ne contient que le SQL éditeur : `backend/supabase/editor_schema.sql`
+- **Windows** (pipeline local actuel) :
+  - voix de secours : PowerShell + `System.Speech` (`WindowsTts`)
+  - textes des plans et portraits : police `C:/Windows/Fonts/georgia.ttf`
+  - sous-titres de l’éditeur : police par défaut `Arial`
+
+Vérifications rapides :
+
+```powershell
+node -v
+pnpm -v
+rustc --version
+ffmpeg -version
+ffprobe -version
 ```
 
-2. API Rust
+## Installation locale
+
+Depuis la racine du dépôt.
+
+1. Copier l’exemple d’environnement (placeholders uniquement, aucun secret réel) :
+
+```powershell
+Copy-Item .env.example backend\.env
+Copy-Item .env.example frontend\.env.local
+```
+
+Sous macOS / Linux :
 
 ```bash
+cp .env.example backend/.env
+cp .env.example frontend/.env.local
+```
+
+2. Renseigner au minimum, dans les deux fichiers copiés :
+
+- `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_PUBLISHABLE_KEY`
+- `NEXT_PUBLIC_API_URL=http://localhost:8080`
+
+`SUPABASE_SECRET_KEY` est optionnelle en local. Sans elle, l’API traite les générations elle-même et l’éditeur peut retomber sur le disque. Avec elle, le worker prend les jobs, et l’éditeur utilise le bucket Storage `editor`.
+
+Ne commitez jamais `backend/.env` ni `frontend/.env.local`.
+
+3. Appliquer le SQL éditeur dans le SQL Editor Supabase : coller et exécuter `backend/supabase/editor_schema.sql`. Le script est réexécutable. Il suppose que `public.workspaces` et `is_workspace_member` existent déjà.
+
+Les autres tables (`profiles`, `projects`, `generations`, `credit_ledger`, `jobs`, `series`, etc.) doivent déjà être présentes sur le projet. Leur schéma n’est pas versionné dans ce dépôt.
+
+4. Installer le frontend :
+
+```powershell
+cd frontend
+pnpm install
+```
+
+## Lancer
+
+Trois processus, chacun dans un terminal. L’API et le worker se lancent depuis `backend/` pour charger `backend/.env`.
+
+**API** (port 8080 par défaut) :
+
+```powershell
 cd backend
 cargo run -p zyliad-api
 ```
 
-3. Worker (optionnel tant que `SUPABASE_SECRET_KEY` n'est pas renseignée)
+**Frontend** (port 3000) :
 
-```bash
+```powershell
+cd frontend
+pnpm dev
+```
+
+**Worker** (nécessaire dès que `SUPABASE_SECRET_KEY` est renseignée ; sinon il attend la clé et journalise un avertissement) :
+
+```powershell
 cd backend
 cargo run -p zyliad-worker
 ```
 
-Ouvrir [http://localhost:3000](http://localhost:3000).
+Ouvrir [http://localhost:3000](http://localhost:3000). Créer un compte (`/signup`) ou se connecter (`/login`), puis utiliser `/studio`.
 
-## Secrets utiles
+Contrôle API : [http://localhost:8080/health](http://localhost:8080/health) doit répondre `ok`.
 
-- `SUPABASE_SECRET_KEY` : clé secrète du projet, pour le worker et le Storage
-- `DATABASE_URL` : connexion Postgres Supabase, si vous passez plus tard à SQLx
-- Clés providers IA : OpenAI, Gemini, ElevenLabs, Kling, Veo
+## Tests
 
-Sans clés IA, Zyliad génère un film local : scénario structuré, plans FFmpeg, voix Windows, mixage et export.
+Backend (les tests média appellent `ffmpeg` ; FFmpeg doit être disponible) :
+
+```powershell
+cd backend
+cargo test
+```
+
+Frontend : pas de suite de tests dans `package.json`. Lint :
+
+```powershell
+cd frontend
+pnpm lint
+```
+
+## Documentation
+
+- [docs/INSTALL.md](docs/INSTALL.md) — installation détaillée, variables, dépannage
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — API, worker, stockage, providers
+- [docs/ONBOARDING.md](docs/ONBOARDING.md) — parcours d’un nouveau développeur
+- [docs/PRODUCT.md](docs/PRODUCT.md) — ce que le produit fait vraiment
+- [frontend/README.md](frontend/README.md) — scripts frontend
+
+## Variables utiles
+
+Voir `.env.example`. Noms lus par le code :
+
+- Auth / API : `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `API_BIND`, `CORS_ORIGIN`
+- Frontend : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_API_URL`
+- Média : `STORAGE_DIR`, `FFMPEG_PATH`
+- Providers runtime : `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `KLING_API_KEY`, `VEO_API_KEY`
+- Webhooks : `WEBHOOK_SECRET` (en-tête `x-webhook-secret`)
+- R2 : `R2_ACCOUNT_ID`, `R2_ACCESS_KEY`, `R2_SECRET_KEY`, `R2_BUCKET` — lus par la config, stockage R2 non branché ; les générations écrivent en local

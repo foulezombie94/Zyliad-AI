@@ -1,3 +1,4 @@
+mod jobs;
 mod reconciler;
 
 use std::time::Duration;
@@ -26,6 +27,20 @@ async fn main() -> anyhow::Result<()> {
             if let Err(err) = reconciler::reconcile(&config, &supabase, token).await {
                 tracing::error!("reconciler failed: {err:?}");
             }
+            let runtime = zyliad_media::editor_runtime::EditorRuntime::new();
+            if let Err(err) = zyliad_media::editor_runtime::process_available_jobs(
+                &config,
+                &supabase,
+                &runtime,
+                std::sync::Arc::new(|_| {
+                    std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))
+                }),
+                std::sync::Arc::new(|_, _| {}),
+            )
+            .await
+            {
+                tracing::error!("editor export tick failed: {err:?}");
+            }
         } else {
             tracing::warn!(
                 "SUPABASE_SECRET_KEY absent: le worker attend la clé service. L'API traite déjà les générations en local."
@@ -42,7 +57,11 @@ async fn tick(config: &Config, supabase: &Supabase, token: &str) -> anyhow::Resu
         .select(
             token,
             "jobs",
-            &format!("{}&{}&order=created_at.asc&limit=1", select_all(), eq("status", "queued")),
+            &format!(
+                "{}&{}&order=created_at.asc&limit=1",
+                select_all(),
+                eq("status", "queued")
+            ),
         )
         .await
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
@@ -94,14 +113,13 @@ async fn tick(config: &Config, supabase: &Supabase, token: &str) -> anyhow::Resu
             if let Some(generation_id) = job.generation_id {
                 fail_generation(supabase, token, generation_id, &err.to_string()).await;
             }
-            let retry = job.attempts + 1 < 2;
             let _ = supabase
                 .update::<serde_json::Value>(
                     token,
                     "jobs",
                     &eq("id", job.id),
                     serde_json::json!({
-                        "status": if retry { "queued" } else { "failed" },
+                        "status": jobs::status_after_run_failure(job.attempts),
                         "last_error": err.to_string()
                     }),
                 )

@@ -81,8 +81,14 @@ pub async fn list_series(
         series
             .into_iter()
             .map(|item| SeriesListItem {
-                character_count: links.iter().filter(|link| link.series_id == item.id).count(),
-                episode_count: episodes.iter().filter(|episode| episode.series_id == item.id).count(),
+                character_count: links
+                    .iter()
+                    .filter(|link| link.series_id == item.id)
+                    .count(),
+                episode_count: episodes
+                    .iter()
+                    .filter(|episode| episode.series_id == item.id)
+                    .count(),
                 series: item,
             })
             .collect(),
@@ -100,6 +106,15 @@ pub async fn create_series(
         return Err(AppError::BadRequest("Le nom de la série est trop court.".into()).into());
     }
     let theme = normalize_theme(body.theme.as_deref());
+    let image_model = normalize_image_model(body.image_model.as_deref());
+    let video_model = normalize_video_model(body.video_model.as_deref());
+    let subtitles = body.subtitles.unwrap_or(true);
+    let music = body.music.unwrap_or(true);
+    let format = match body.format.as_deref() {
+        Some("horizontal") => "horizontal",
+        Some("square") => "square",
+        _ => "vertical",
+    };
     let workspace = workspace_for(&state, &token, user.id).await?;
     let rows: Vec<Series> = state
         .supabase
@@ -113,7 +128,11 @@ pub async fn create_series(
                 "logline": body.logline.unwrap_or_default(),
                 "theme": theme,
                 "custom_style": body.custom_style,
-                "format": body.format.unwrap_or_else(|| "vertical".into()),
+                "format": format,
+                "image_model": image_model,
+                "video_model": video_model,
+                "subtitles": subtitles,
+                "music": music,
                 "status": "draft"
             }),
         )
@@ -263,10 +282,27 @@ pub async fn attach_character(
             image_base64: body.image_base64.clone(),
             image_mime: body.image_mime.clone(),
             image_model: body.image_model.clone(),
-            generate_portrait: Some(true),
+            generate_portrait: body.generate_portrait.or(Some(true)),
         };
-        let created = crate::characters::insert_character(&state, &token, workspace.id, &request).await?;
-        crate::characters::finalize_portrait(&state, &token, created, &request).await?
+        let created =
+            crate::characters::insert_character(&state, &token, workspace.id, &request).await?;
+        let bg_state = state.clone();
+        let bg_token = token.clone();
+        let bg_character = created.clone();
+        let bg_request = request.clone();
+        tokio::spawn(async move {
+            if let Err(err) = crate::characters::finalize_portrait(
+                &bg_state,
+                &bg_token,
+                bg_character,
+                &bg_request,
+            )
+            .await
+            {
+                tracing::error!("series portrait generation failed: {err:?}");
+            }
+        });
+        created
     };
     let _: Vec<SeriesCharacterLink> = state
         .supabase
@@ -296,7 +332,11 @@ pub async fn detach_character(
         .delete(
             &token,
             "series_characters",
-            &format!("{}&{}", eq("series_id", id), eq("character_id", character_id)),
+            &format!(
+                "{}&{}",
+                eq("series_id", id),
+                eq("character_id", character_id)
+            ),
         )
         .await?;
     Ok(Json(json!({ "ok": true })))
@@ -319,7 +359,10 @@ pub async fn create_episode(
             &format!("{}&{}&order=number.desc", select_all(), eq("series_id", id)),
         )
         .await?;
-    let number = episodes.first().map(|episode| episode.number + 1).unwrap_or(1);
+    let number = episodes
+        .first()
+        .map(|episode| episode.number + 1)
+        .unwrap_or(1);
     let title = body
         .title
         .filter(|value| !value.trim().is_empty())
@@ -368,7 +411,11 @@ pub async fn get_episode(
         .select(
             &token,
             "episode_scenes",
-            &format!("{}&{}&order=scene_number.asc", select_all(), eq("episode_id", episode_id)),
+            &format!(
+                "{}&{}&order=scene_number.asc",
+                select_all(),
+                eq("episode_id", episode_id)
+            ),
         )
         .await?;
     Ok(Json(EpisodeDetail { episode, scenes }))
@@ -432,7 +479,10 @@ pub async fn preview_episode(
 
     let script = format!(
         "{}\n\n{}\n\n{}\n\n{}",
-        package.story.hook, package.story.beginning, package.story.conflict, package.story.resolution
+        package.story.hook,
+        package.story.beginning,
+        package.story.conflict,
+        package.story.resolution
     );
     let summary = package.story.logline.clone();
     let _: Vec<Episode> = state
@@ -477,7 +527,15 @@ pub async fn preview_episode(
             .await?;
     }
 
-    remember_episode(&state, &token, &series, &episode, &summary, &package.story.conflict).await?;
+    remember_episode(
+        &state,
+        &token,
+        &series,
+        &episode,
+        &summary,
+        &package.story.conflict,
+    )
+    .await?;
     get_episode(State(state), headers, Path((id, episode_id))).await
 }
 
@@ -512,7 +570,12 @@ pub async fn generate_episode(
         .unwrap_or(series.music);
     let mut episode = load_episode(&state, &token, id, episode_id).await?;
     if episode.script.trim().is_empty() {
-        let _ = preview_episode(State(state.clone()), headers.clone(), Path((id, episode_id))).await?;
+        let _ = preview_episode(
+            State(state.clone()),
+            headers.clone(),
+            Path((id, episode_id)),
+        )
+        .await?;
         episode = load_episode(&state, &token, id, episode_id).await?;
     }
     let credits = current_balance(&state.supabase, &token, series.workspace_id).await?;
@@ -575,7 +638,14 @@ pub async fn generate_episode(
         .into_iter()
         .next()
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("generation insert failed")))?;
-    reserve(&state.supabase, &token, series.workspace_id, generation.id, 24.0).await?;
+    reserve(
+        &state.supabase,
+        &token,
+        series.workspace_id,
+        generation.id,
+        24.0,
+    )
+    .await?;
     let _ = state
         .supabase
         .update::<Episode>(
@@ -689,7 +759,11 @@ pub async fn patch_memory(
 async fn load_series(state: &AppState, token: &str, id: Uuid) -> Result<Series, AppError> {
     let rows: Vec<Series> = state
         .supabase
-        .select(token, "series", &format!("{}&{}", select_all(), eq("id", id)))
+        .select(
+            token,
+            "series",
+            &format!("{}&{}", select_all(), eq("id", id)),
+        )
         .await?;
     rows.into_iter()
         .next()
@@ -707,7 +781,12 @@ async fn load_episode(
         .select(
             token,
             "episodes",
-            &format!("{}&{}&{}", select_all(), eq("id", episode_id), eq("series_id", series_id)),
+            &format!(
+                "{}&{}&{}",
+                select_all(),
+                eq("id", episode_id),
+                eq("series_id", series_id)
+            ),
         )
         .await?;
     rows.into_iter()
@@ -715,7 +794,11 @@ async fn load_episode(
         .ok_or_else(|| AppError::NotFound("Épisode introuvable".into()))
 }
 
-async fn load_memory(state: &AppState, token: &str, series: &Series) -> Result<SeriesMemory, AppError> {
+async fn load_memory(
+    state: &AppState,
+    token: &str,
+    series: &Series,
+) -> Result<SeriesMemory, AppError> {
     let rows: Vec<SeriesMemory> = state
         .supabase
         .select(
@@ -745,7 +828,11 @@ async fn load_memory(state: &AppState, token: &str, series: &Series) -> Result<S
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("memory insert failed")))
 }
 
-async fn series_context(state: &AppState, token: &str, series: &Series) -> Result<String, AppError> {
+async fn series_context(
+    state: &AppState,
+    token: &str,
+    series: &Series,
+) -> Result<String, AppError> {
     let detail_links: Vec<SeriesCharacterLink> = state
         .supabase
         .select(
@@ -796,7 +883,11 @@ async fn series_context(state: &AppState, token: &str, series: &Series) -> Resul
         .select(
             token,
             "episodes",
-            &format!("{}&{}&order=number.asc", select_all(), eq("series_id", series.id)),
+            &format!(
+                "{}&{}&order=number.asc",
+                select_all(),
+                eq("series_id", series.id)
+            ),
         )
         .await?;
     let previous = episodes

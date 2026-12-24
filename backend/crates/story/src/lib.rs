@@ -10,7 +10,9 @@ use zyliad_core::moderation::{validate_internal_prompt, validate_prompt};
 use zyliad_providers::llm::{LlmProvider, LlmRequest};
 
 pub use characters::CharacterRef;
-pub use director::{direct, direct_with_theme, split_series_context, split_theme_prompt, ProductionBrief};
+pub use director::{
+    direct, direct_with_theme, split_series_context, split_theme_prompt, ProductionBrief,
+};
 pub use planner::production_plan;
 pub use quality::{repair_story, review_story, StoryReview};
 pub use storyboard::{storyboard_from_story, Shot, Storyboard};

@@ -5,7 +5,20 @@ frontend/out/
 
 # rust
 backend/target/
+target/
 **/*.rs.bk
+
+# typescript
+*.tsbuildinfo
+
+# playwright
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+
+# nested git backup (kept on disk, not source)
+.git.bak/
+frontend/.git.bak/
 
 # env
 .env

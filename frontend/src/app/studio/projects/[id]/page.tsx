@@ -1,0 +1,264 @@
+"use client";
+
+import { Suspense } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useLanguage } from "@/components/LanguageProvider";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { api, mediaUrl, resolveApiUrl } from "@/lib/api";
+import { visiblePrompt } from "@/lib/themes";
+import type { Generation, ProgressEvent, Project } from "@/lib/types";
+
+export default function ProjectPage() {
+  const { t } = useLanguage();
+  return (
+    <Suspense
+      fallback={<div className="p-8 text-sm text-[#828282]">{t.loadingProject}</div>}
+    >
+      <ProjectView />
+    </Suspense>
+  );
+}
+
+function ProjectView() {
+  const params = useParams<{ id: string }>();
+  const search = useSearchParams();
+  const { t } = useLanguage();
+  const [project, setProject] = useState<Project | null>(null);
+  const [generation, setGeneration] = useState<Generation | null>(null);
+  const [progress, setProgress] = useState<ProgressEvent | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [videoSrc, setVideoSrc] = useState<string | null>(null);
+  const [busyShot, setBusyShot] = useState<string | null>(null);
+
+  const generationId = search.get("generation") ?? generation?.id;
+
+  useEffect(() => {
+    api<Project>(`/v1/projects/${params.id}`)
+      .then(setProject)
+      .catch((err: Error) => setError(err.message));
+    api<Generation[]>(`/v1/projects/${params.id}/generations`)
+      .then((list) => setGeneration(list[0] ?? null))
+      .catch(() => undefined);
+  }, [params.id]);
+
+  useEffect(() => {
+    if (!generationId) return;
+    let source: EventSource | null = null;
+    let cancelled = false;
+    let poll: number | undefined;
+
+    const refresh = () =>
+      api<Generation>(`/v1/generations/${generationId}`).then((next) => {
+        if (!cancelled) setGeneration(next);
+        return next;
+      });
+
+    const startPolling = (intervalMs: number) => {
+      poll = window.setInterval(() => {
+        void refresh()
+          .then((next) => {
+            if (next && ["completed", "failed", "cancelled"].includes(next.status) && poll) {
+              window.clearInterval(poll);
+              poll = undefined;
+            }
+          })
+          .catch(() => undefined);
+      }, intervalMs);
+    };
+
+    async function listen() {
+      try {
+        const ticket = await api<{ url: string }>(`/v1/generations/${generationId}/events-ticket`);
+        if (cancelled) return;
+        source = new EventSource(resolveApiUrl(ticket.url));
+        const handle = (event: MessageEvent) => {
+          const payload = JSON.parse(event.data) as ProgressEvent;
+          setProgress(payload);
+          void refresh();
+        };
+        source.onmessage = handle;
+        source.addEventListener("generation.progress", handle as EventListener);
+        source.onerror = () => {
+          source?.close();
+          source = null;
+          if (cancelled) return;
+          if (poll !== undefined) window.clearInterval(poll);
+          startPolling(1000);
+        };
+        startPolling(2500);
+      } catch {
+        if (cancelled) return;
+        startPolling(1000);
+      }
+    }
+
+    void refresh().catch(() => undefined);
+    void listen();
+
+    return () => {
+      cancelled = true;
+      source?.close();
+      if (poll !== undefined) window.clearInterval(poll);
+    };
+  }, [generationId]);
+
+  const shots = generation?.storyboard?.shots ?? [];
+  const videoReady = generation?.status === "completed" && generation.output_asset_id;
+  const running =
+    generation &&
+    !["completed", "failed", "cancelled"].includes(generation.status);
+
+  useEffect(() => {
+    if (!generation?.output_asset_id) return;
+    mediaUrl(generation.output_asset_id).then(setVideoSrc).catch(() => undefined);
+  }, [generation?.output_asset_id]);
+
+  const percent = useMemo(() => {
+    const total = progress?.progress.total || generation?.progress_total || 1;
+    const completed = progress?.progress.completed || generation?.progress_completed || 0;
+    return Math.min(100, Math.round((completed / total) * 100));
+  }, [generation, progress]);
+
+  async function regenerate(shotId: string) {
+    if (!generation) return;
+    setBusyShot(shotId);
+    try {
+      await api(`/v1/generations/${generation.id}/shots/${shotId}/regenerate`, {
+        method: "POST",
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur");
+    } finally {
+      setBusyShot(null);
+    }
+  }
+
+  async function cancel() {
+    if (!generation) return;
+    await api(`/v1/generations/${generation.id}/cancel`, { method: "POST" });
+    const next = await api<Generation>(`/v1/generations/${generation.id}`);
+    setGeneration(next);
+  }
+
+  async function rebuild() {
+    if (!generation) return;
+    await api(`/v1/generations/${generation.id}/reassemble`, { method: "POST" });
+  }
+
+  return (
+    <div className="grid min-h-full lg:grid-cols-[320px_1fr]">
+      <aside className="border-r border-white/[0.06] bg-[#131416] p-4">
+        <div className="text-[11px] uppercase tracking-wider text-[#828282]">
+          {t.generationPanel}
+        </div>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">
+          {generation?.story?.title ?? project?.title ?? t.film}
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-[#828282]">
+          {generation?.story?.logline ?? (project?.prompt ? visiblePrompt(project.prompt) : undefined)}
+        </p>
+
+        <div className="mt-4 rounded-2xl border border-white/[0.06] bg-[#1c1e21] p-3">
+          <div className="flex justify-between font-mono text-xs text-[#828282]">
+            <span>{progress?.message ?? generation?.current_step ?? generation?.status}</span>
+            <span>{percent}%</span>
+          </div>
+          <Progress value={percent} className="mt-2 h-1.5 bg-white/10" />
+          <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-[#d1fe17]">
+            {generation?.status}
+          </p>
+        </div>
+
+        {error && <p className="mt-3 text-sm text-[#fa0019]">{error}</p>}
+        {generation?.error_message && (
+          <p className="mt-3 text-sm text-[#fa0019]">{generation.error_message}</p>
+        )}
+
+        {generation?.story && (
+          <div className="mt-3 rounded-2xl border border-white/[0.06] bg-[#1c1e21] p-3">
+            <div className="text-[11px] uppercase tracking-wider text-[#828282]">{t.storyPanel}</div>
+            <p className="mt-2 text-sm leading-6 text-[#828282]">
+              {generation.story.beginning} {generation.story.conflict}{" "}
+              {generation.story.climax} {generation.story.resolution}
+            </p>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-col gap-2">
+          {running && (
+            <Button variant="secondary" className="h-10 rounded-xl" onClick={cancel}>
+              {t.cancelGeneration}
+            </Button>
+          )}
+          {generation?.status === "completed" && (
+            <Button variant="secondary" className="h-10 rounded-xl" onClick={rebuild}>
+              {t.reassemble}
+            </Button>
+          )}
+        </div>
+      </aside>
+
+      <section className="hf-dot-grid p-4 md:p-6">
+        <div className="flex min-h-[420px] items-center justify-center rounded-[20px] border border-white/[0.06] bg-[#1c1e21] p-4">
+          {videoReady && videoSrc ? (
+            <video
+              className={
+                project?.format === "vertical"
+                  ? "mx-auto max-h-[70vh] w-auto rounded-2xl bg-black"
+                  : "max-h-[70vh] w-full rounded-2xl bg-black"
+              }
+              src={videoSrc}
+              preload="metadata"
+              controls
+            />
+          ) : (
+            <div className="text-center">
+              <div className="text-xs uppercase tracking-[0.25em] text-[#d1fe17]">
+                {generation?.status ?? "queued"}
+              </div>
+              <p className="mt-3 text-2xl font-semibold text-white">
+                {progress?.message ?? t.preparingFilm}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {shots.map((shot) => (
+            <Card
+              key={shot.id}
+              className="rounded-2xl border-0 bg-[#1c1e21] py-4 ring-white/[0.06]"
+            >
+              <CardContent className="px-4">
+                <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-[#828282]">
+                  <span>
+                    {t.shot} {shot.index}
+                  </span>
+                  <span>{shot.duration_seconds}s</span>
+                </div>
+                <p className="mt-2 text-sm leading-6 text-white">{shot.action}</p>
+                {shot.dialogue && (
+                  <p className="mt-2 text-xs text-[#e1fe68]">« {shot.dialogue} »</p>
+                )}
+                <p className="mt-2 text-[11px] text-[#828282]">
+                  {shot.camera} · {shot.audio_mode === "lipsync" ? t.lipSync : t.voiceOver}
+                </p>
+                <Button
+                  variant="link"
+                  className="mt-2 h-auto px-0 text-[#d1fe17]"
+                  disabled={busyShot === shot.id}
+                  onClick={() => regenerate(shot.id)}
+                >
+                  {t.regenerateShot}
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -70,7 +70,8 @@ impl Supabase {
         table: &str,
         body: Value,
     ) -> AppResult<Vec<T>> {
-        self.request(token, Method::POST, table, "", Some(body)).await
+        self.request(token, Method::POST, table, "", Some(body))
+            .await
     }
 
     pub async fn update<T: DeserializeOwned>(
@@ -90,7 +91,45 @@ impl Supabase {
         table: &str,
         query: &str,
     ) -> AppResult<Vec<T>> {
-        self.request(token, Method::DELETE, table, query, None).await
+        self.request(token, Method::DELETE, table, query, None)
+            .await
+    }
+
+    pub async fn rpc<T: DeserializeOwned>(
+        &self,
+        token: &str,
+        function: &str,
+        body: Value,
+    ) -> AppResult<T> {
+        let response = self
+            .http
+            .post(format!("{}/rest/v1/rpc/{function}", self.url))
+            .header("apikey", self.api_key(token))
+            .header("Authorization", format!("Bearer {token}"))
+            .header("Prefer", "return=representation")
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| AppError::Other(e.into()))?;
+        let status = response.status();
+        let text = response
+            .text()
+            .await
+            .map_err(|e| AppError::Other(e.into()))?;
+        if !status.is_success() {
+            return Err(AppError::BadRequest(format!(
+                "Supabase rpc {function}: {status} {text}"
+            )));
+        }
+        serde_json::from_str(&text).map_err(|e| AppError::Other(e.into()))
+    }
+
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
+    pub fn publishable_key(&self) -> &str {
+        &self.publishable_key
     }
 
     async fn request<T: DeserializeOwned>(
@@ -118,10 +157,7 @@ impl Supabase {
             req = req.json(&body);
         }
 
-        let response = req
-            .send()
-            .await
-            .map_err(|e| AppError::Other(e.into()))?;
+        let response = req.send().await.map_err(|e| AppError::Other(e.into()))?;
         let status = response.status();
         let text = response
             .text()

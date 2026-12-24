@@ -132,6 +132,7 @@ pub async fn concat_and_mix(
     output: &Path,
     duration_seconds: i32,
     with_music: bool,
+    music_file: Option<&Path>,
 ) -> anyhow::Result<()> {
     let list_path = output.with_extension("txt");
     let mut list = String::new();
@@ -187,6 +188,40 @@ pub async fn concat_and_mix(
                 output.to_str().unwrap(),
             ],
             "mix-voice",
+        )
+        .await;
+    }
+
+    if let Some(music_path) = music_file {
+        let music_duration = duration_seconds.max(8);
+        return run_ffmpeg(
+            ffmpeg,
+            &[
+                "-y",
+                "-i",
+                silent.to_str().unwrap(),
+                "-i",
+                voice_concat.to_str().unwrap(),
+                "-stream_loop",
+                "-1",
+                "-i",
+                music_path.to_str().unwrap(),
+                "-filter_complex",
+                &format!(
+                    "[1:a]volume=1.0[voice];[2:a]volume=0.22,atrim=0:{music_duration},asetpts=PTS-STARTPTS[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=0[a]"
+                ),
+                "-map",
+                "0:v",
+                "-map",
+                "[a]",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-shortest",
+                output.to_str().unwrap(),
+            ],
+            "mix-custom-music",
         )
         .await;
     }
@@ -324,6 +359,5 @@ pub fn escape_drawtext(input: &str) -> String {
         .collect::<String>()
         .replace('\\', "\\\\")
         .replace(':', "\\:")
-        .replace('\'', "")
-        .replace('%', "")
+        .replace(['\'', '%'], "")
 }

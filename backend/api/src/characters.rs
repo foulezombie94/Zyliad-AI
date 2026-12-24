@@ -43,7 +43,18 @@ pub async fn create_character(
     let (token, user) = auth(&state, &headers).await?;
     let workspace = workspace_for(&state, &token, user.id).await?;
     let character = insert_character(&state, &token, workspace.id, &body).await?;
-    let character = finalize_portrait(&state, &token, character, &body).await?;
+    if body.generate_portrait != Some(false) {
+        let bg_state = state.clone();
+        let bg_token = token.clone();
+        let bg_character = character.clone();
+        let bg_body = body.clone();
+        tokio::spawn(async move {
+            if let Err(err) = finalize_portrait(&bg_state, &bg_token, bg_character, &bg_body).await
+            {
+                tracing::error!("portrait generation failed: {err:?}");
+            }
+        });
+    }
     Ok(Json(character))
 }
 
@@ -64,10 +75,18 @@ pub async fn patch_character(
     if name.len() < 2 {
         return Err(AppError::BadRequest("Le nom du personnage est trop court.".into()).into());
     }
-    let appearance = merge_text(&current.appearance, "description", body.appearance.as_deref());
+    let appearance = merge_text(
+        &current.appearance,
+        "description",
+        body.appearance.as_deref(),
+    );
     let appearance = merge_text(&appearance, "wardrobe", body.wardrobe.as_deref());
     let appearance = merge_text(&appearance, "theme", body.theme.as_deref());
-    let identity = merge_text(&current.identity, "personality", body.personality.as_deref());
+    let identity = merge_text(
+        &current.identity,
+        "personality",
+        body.personality.as_deref(),
+    );
     let identity = merge_text(&identity, "role", body.role.as_deref());
     let voice = merge_text(&current.voice, "description", body.voice.as_deref());
     let rows: Vec<Character> = state
@@ -100,11 +119,7 @@ pub async fn delete_character(
     let _ = load_character(&state, &token, id).await?;
     let _: Vec<Value> = state
         .supabase
-        .delete(
-            &token,
-            "series_characters",
-            &eq("character_id", id),
-        )
+        .delete(&token, "series_characters", &eq("character_id", id))
         .await
         .unwrap_or_default();
     let _: Vec<Character> = state
@@ -122,37 +137,46 @@ pub async fn regenerate_portrait(
 ) -> Result<Json<Character>, ApiError> {
     let (token, _) = auth(&state, &headers).await?;
     let character = load_character(&state, &token, id).await?;
-    let request = body.map(|Json(value)| value).unwrap_or(CreateCharacterRequest {
-        name: character.name.clone(),
-        appearance: character
-            .appearance
-            .get("description")
-            .and_then(Value::as_str)
-            .map(str::to_string),
-        personality: None,
-        wardrobe: None,
-        voice: None,
-        role: None,
-        theme: character
-            .appearance
-            .get("theme")
-            .and_then(Value::as_str)
-            .map(str::to_string),
-        source: character
-            .appearance
-            .get("source")
-            .and_then(Value::as_str)
-            .map(str::to_string),
-        image_base64: None,
-        image_mime: None,
-        image_model: character
-            .appearance
-            .get("image_model")
-            .and_then(Value::as_str)
-            .map(str::to_string),
-        generate_portrait: Some(true),
+    let request = body
+        .map(|Json(value)| value)
+        .unwrap_or(CreateCharacterRequest {
+            name: character.name.clone(),
+            appearance: character
+                .appearance
+                .get("description")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            personality: None,
+            wardrobe: None,
+            voice: None,
+            role: None,
+            theme: character
+                .appearance
+                .get("theme")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            source: character
+                .appearance
+                .get("source")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            image_base64: None,
+            image_mime: None,
+            image_model: character
+                .appearance
+                .get("image_model")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            generate_portrait: Some(true),
+        });
+    let bg_state = state.clone();
+    let bg_token = token.clone();
+    let bg_character = character.clone();
+    tokio::spawn(async move {
+        if let Err(err) = finalize_portrait(&bg_state, &bg_token, bg_character, &request).await {
+            tracing::error!("portrait regeneration failed: {err:?}");
+        }
     });
-    let character = finalize_portrait(&state, &token, character, &request).await?;
     Ok(Json(character))
 }
 
@@ -163,10 +187,14 @@ pub async fn insert_character(
     body: &CreateCharacterRequest,
 ) -> Result<Character, AppError> {
     if body.name.trim().len() < 2 {
-        return Err(AppError::BadRequest("Le nom du personnage est trop court.".into()));
+        return Err(AppError::BadRequest(
+            "Le nom du personnage est trop court.".into(),
+        ));
     }
     if body.appearance.as_deref().unwrap_or("").trim().len() < 2 {
-        return Err(AppError::BadRequest("La description du personnage est obligatoire.".into()));
+        return Err(AppError::BadRequest(
+            "La description du personnage est obligatoire.".into(),
+        ));
     }
     let source = if body.image_base64.as_deref().unwrap_or("").trim().is_empty() {
         "description"
@@ -319,7 +347,11 @@ pub async fn finalize_portrait(
 async fn load_character(state: &AppState, token: &str, id: Uuid) -> Result<Character, AppError> {
     let rows: Vec<Character> = state
         .supabase
-        .select(token, "characters", &format!("{}&{}", select_all(), eq("id", id)))
+        .select(
+            token,
+            "characters",
+            &format!("{}&{}", select_all(), eq("id", id)),
+        )
         .await?;
     rows.into_iter()
         .next()

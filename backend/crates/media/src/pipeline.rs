@@ -3,7 +3,7 @@ use uuid::Uuid;
 use zyliad_core::config::Config;
 use zyliad_core::credits::{capture, refund_reservation};
 use zyliad_core::models::{Asset, Generation, Project};
-use zyliad_core::supabase::{eq, select_all, patch_status, Supabase};
+use zyliad_core::supabase::{eq, patch_status, select_all, Supabase};
 use zyliad_providers::image::ImageRequest;
 use zyliad_providers::lipsync::LipSyncRequest;
 use zyliad_providers::video::VideoRequest;
@@ -37,7 +37,16 @@ pub async fn run_generation(
     let format = project.format.clone();
     let (width, height) = dimensions_for(&format);
 
-    update(supabase, token, generation_id, "planning", "Analyse du prompt", 0, TOTAL_STEPS).await?;
+    update(
+        supabase,
+        token,
+        generation_id,
+        "planning",
+        "Analyse du prompt",
+        0,
+        TOTAL_STEPS,
+    )
+    .await?;
     ensure_not_cancelled(supabase, token, generation_id).await?;
 
     let package = build_package(
@@ -59,7 +68,16 @@ pub async fn run_generation(
     )
     .await;
 
-    update(supabase, token, generation_id, "writing", "Écriture du scénario", 1, TOTAL_STEPS).await?;
+    update(
+        supabase,
+        token,
+        generation_id,
+        "writing",
+        "Écriture du scénario",
+        1,
+        TOTAL_STEPS,
+    )
+    .await?;
     update(
         supabase,
         token,
@@ -253,6 +271,7 @@ pub async fn reassemble(
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn produce_shot(
     config: &Config,
     supabase: &Supabase,
@@ -422,6 +441,7 @@ async fn produce_shot(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn assemble_export(
     config: &Config,
     supabase: &Supabase,
@@ -471,6 +491,11 @@ async fn assemble_export(
     );
     let export_path = storage.ensure_parent(&export_key)?;
     let settings = generation_settings(generation);
+    let music_path = settings
+        .music_path
+        .as_deref()
+        .map(|key| storage.path_for(key))
+        .filter(|path| path.exists());
     retry_once(|| {
         concat_and_mix(
             &config.ffmpeg_path,
@@ -479,6 +504,7 @@ async fn assemble_export(
             &export_path,
             duration_seconds,
             settings.music,
+            music_path.as_deref(),
         )
     })
     .await?;
@@ -625,7 +651,10 @@ pub async fn cancel_generation(
     generation_id: Uuid,
 ) -> anyhow::Result<()> {
     let generation = load_generation(supabase, token, generation_id).await?;
-    if matches!(generation.status.as_str(), "completed" | "failed" | "cancelled") {
+    if matches!(
+        generation.status.as_str(),
+        "completed" | "failed" | "cancelled"
+    ) {
         return Ok(());
     }
     supabase
@@ -795,7 +824,11 @@ async fn load_generation(
         .ok_or_else(|| anyhow::anyhow!("generation not found"))
 }
 
-async fn load_project(supabase: &Supabase, token: &str, project_id: Uuid) -> anyhow::Result<Project> {
+async fn load_project(
+    supabase: &Supabase,
+    token: &str,
+    project_id: Uuid,
+) -> anyhow::Result<Project> {
     let rows: Vec<Project> = supabase
         .select(
             token,
@@ -842,6 +875,7 @@ struct GenerationSettings {
     video_model: String,
     subtitles: bool,
     music: bool,
+    music_path: Option<String>,
 }
 
 fn generation_settings(generation: &Generation) -> GenerationSettings {
@@ -865,6 +899,10 @@ fn generation_settings(generation: &Generation) -> GenerationSettings {
             .and_then(|value| value.get("music"))
             .and_then(|value| value.as_bool())
             .unwrap_or(true),
+        music_path: plan
+            .and_then(|value| value.get("music_path"))
+            .and_then(|value| value.as_str())
+            .map(str::to_string),
     }
 }
 
@@ -872,7 +910,13 @@ fn merge_generation_settings(plan: &mut serde_json::Value, existing: Option<&ser
     let Some(existing) = existing else {
         return;
     };
-    for key in ["image_model", "video_model", "subtitles", "music"] {
+    for key in [
+        "image_model",
+        "video_model",
+        "subtitles",
+        "music",
+        "music_path",
+    ] {
         if let Some(value) = existing.get(key) {
             plan[key] = value.clone();
         }

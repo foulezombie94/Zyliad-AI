@@ -53,7 +53,10 @@ pub struct LocalLlm;
 
 #[async_trait]
 impl LlmProvider for LocalLlm {
-    async fn complete_json(&self, _request: LlmRequest) -> Result<serde_json::Value, ProviderError> {
+    async fn complete_json(
+        &self,
+        _request: LlmRequest,
+    ) -> Result<serde_json::Value, ProviderError> {
         Err(ProviderError::Unavailable(
             "local llm uses the story engine directly".into(),
         ))
