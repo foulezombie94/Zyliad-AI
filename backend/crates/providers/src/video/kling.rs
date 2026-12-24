@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use serde_json::json;
 
+use super::ids::is_kling_task_id;
 use super::{VideoJob, VideoProvider, VideoRequest, VideoStatus};
 use crate::core::auth::AuthMode;
 use crate::core::errors::ProviderError;
@@ -33,12 +34,18 @@ impl VideoProvider for KlingVideo {
         let job_id = value["data"]["task_id"]
             .as_str()
             .ok_or_else(|| ProviderError::Response("missing kling task id".into()))?;
+        if !is_kling_task_id(job_id) {
+            return Err(ProviderError::response("invalid kling task id"));
+        }
         Ok(VideoJob {
             job_id: job_id.to_string(),
         })
     }
 
     async fn get_status(&self, job_id: &str) -> Result<VideoStatus, ProviderError> {
+        if !is_kling_task_id(job_id) {
+            return Err(ProviderError::response("invalid kling task id"));
+        }
         let value: serde_json::Value = self
             .client
             .get_json(&format!("/v1/videos/text2video/{job_id}"))

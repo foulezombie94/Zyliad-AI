@@ -8,9 +8,13 @@ export function ratioClass(ratio: Ratio) {
   return "aspect-[9/16]";
 }
 
+function cssNumber(value: number, fallback: number) {
+  return Number.isFinite(value) ? value : fallback;
+}
+
 export function cssFilter(clip: TimelineClip) {
-  const brightness = 1 + clip.brightness;
-  return `brightness(${brightness}) contrast(${clip.contrast}) saturate(${clip.saturation}) blur(${clip.blur}px)`;
+  const brightness = 1 + cssNumber(clip.brightness, 0);
+  return `brightness(${brightness}) contrast(${cssNumber(clip.contrast, 1)}) saturate(${cssNumber(clip.saturation, 1)}) blur(${cssNumber(clip.blur, 0)}px)`;
 }
 
 export function fadeOpacity(clip: TimelineClip, time: number) {

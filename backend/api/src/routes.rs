@@ -4,6 +4,7 @@
 //! generation work is enqueued on `jobs`; otherwise [`spawn_or_defer`] runs it
 //! in this process.
 
+use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
@@ -14,7 +15,7 @@ use axum::{Json, Router};
 use base64::Engine;
 use serde_json::json;
 use uuid::Uuid;
-use zyliad_core::credits::{current_balance, reserve};
+use zyliad_core::credits::{current_balance, refund_reservation, reserve};
 use zyliad_core::error::AppError;
 use zyliad_core::models::{
     Asset, CreateProjectRequest, CreditEntry, Generation, MeResponse, Notification,
@@ -27,10 +28,14 @@ use zyliad_media::pipeline::{
     run_generation,
 };
 use zyliad_media::storage::LocalStorage;
+use zyliad_providers::video::is_server_issued_job_id;
 use zyliad_providers::ProviderRegistry;
 
+use crate::playback_tickets::storage_key_is_safe;
 use crate::sse::{generation_events, generation_events_ticket};
 use crate::state::AppState;
+
+const GENERATION_CREDIT_COST: f64 = 24.0;
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
@@ -357,15 +362,16 @@ async fn generate(
     let (clean_prompt, _) = zyliad_story::split_theme_prompt(&without_series);
     validate_prompt(&clean_prompt)?;
 
-    let credits = current_balance(&state.supabase, &token, project.workspace_id).await?;
-    if credits < 24.0 {
-        return Err(AppError::Conflict("Crédits insuffisants.".into()).into());
+    let workspace = workspace_for(&state, &token, user.id).await?;
+    if project.workspace_id != workspace.id {
+        return Err(AppError::Forbidden("Projet inaccessible.".into()).into());
     }
+    let service = write_token(&state, &token);
 
     let rows: Vec<Generation> = state
         .supabase
         .insert(
-            &token,
+            service,
             "generations",
             json!({
                 "project_id": project.id,
@@ -376,8 +382,8 @@ async fn generate(
                 "progress_completed": 0,
                 "progress_total": 12,
                 "prompt": project.prompt,
-                "estimated_credits": 24,
-                "reserved_credits": 24,
+                "estimated_credits": GENERATION_CREDIT_COST,
+                "reserved_credits": GENERATION_CREDIT_COST,
                 "production_plan": {
                     "image_model": normalize_image_model(settings.image_model.as_deref()),
                     "video_model": normalize_video_model(settings.video_model.as_deref()),
@@ -392,28 +398,72 @@ async fn generate(
         .next()
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("generation insert failed")))?;
 
+    if let Err(err) = reserve(
+        &state.supabase,
+        service,
+        project.workspace_id,
+        generation.id,
+        GENERATION_CREDIT_COST,
+    )
+    .await
+    {
+        let _ = fail_generation(
+            &state.supabase,
+            service,
+            generation.id,
+            "Réservation de crédits impossible.",
+        )
+        .await;
+        return Err(err.into());
+    }
+
     if let Some(raw) = settings
         .music_base64
         .as_deref()
         .filter(|value| !value.trim().is_empty())
     {
-        let bytes = decode_music(raw)?;
-        let ext = music_extension(settings.music_mime.as_deref())?;
-        let key = format!(
-            "{}/{}/music/custom.{ext}",
-            project.workspace_id, generation.id
-        );
-        let storage = LocalStorage::new(&state.config).map_err(AppError::from)?;
-        let path = storage.ensure_parent(&key).map_err(AppError::from)?;
-        tokio::fs::write(&path, bytes)
-            .await
-            .map_err(|err| AppError::Other(err.into()))?;
-        let duration =
-            music_duration_seconds(&ffprobe_path(&state.config.ffmpeg_path), &path).await?;
-        if duration > 600.0 {
-            let _ = tokio::fs::remove_file(&path).await;
-            return Err(AppError::BadRequest("La musique dépasse 10 minutes.".into()).into());
+        let music_result = async {
+            let bytes = decode_music(raw)?;
+            let ext = music_extension(settings.music_mime.as_deref())?;
+            let key = format!(
+                "{}/{}/music/custom.{ext}",
+                project.workspace_id, generation.id
+            );
+            let storage = LocalStorage::new(&state.config).map_err(AppError::from)?;
+            let path = storage.ensure_parent(&key).map_err(AppError::from)?;
+            tokio::fs::write(&path, bytes)
+                .await
+                .map_err(|err| AppError::Other(err.into()))?;
+            let duration =
+                music_duration_seconds(&ffprobe_path(&state.config.ffmpeg_path), &path).await?;
+            if duration > 600.0 {
+                let _ = tokio::fs::remove_file(&path).await;
+                return Err(AppError::BadRequest("La musique dépasse 10 minutes.".into()));
+            }
+            Ok::<_, AppError>((key, path))
         }
+        .await;
+        let (key, _) = match music_result {
+            Ok(value) => value,
+            Err(err) => {
+                let _ = refund_reservation(
+                    &state.supabase,
+                    service,
+                    project.workspace_id,
+                    generation.id,
+                    GENERATION_CREDIT_COST,
+                )
+                .await;
+                let _ = fail_generation(
+                    &state.supabase,
+                    service,
+                    generation.id,
+                    "Musique invalide.",
+                )
+                .await;
+                return Err(err.into());
+            }
+        };
         let mut plan = generation
             .production_plan
             .clone()
@@ -423,7 +473,7 @@ async fn generate(
         let updated: Vec<Generation> = state
             .supabase
             .update(
-                &token,
+                service,
                 "generations",
                 &eq("id", generation.id),
                 json!({ "production_plan": plan }),
@@ -433,15 +483,6 @@ async fn generate(
             generation = row;
         }
     }
-
-    reserve(
-        &state.supabase,
-        &token,
-        project.workspace_id,
-        generation.id,
-        24.0,
-    )
-    .await?;
 
     let _ = state
         .supabase
@@ -455,7 +496,7 @@ async fn generate(
 
     enqueue_job(
         &state,
-        &token,
+        service,
         generation.id,
         project.workspace_id,
         "generation.run",
@@ -526,11 +567,13 @@ async fn regenerate_shot(
     headers: HeaderMap,
     Path((id, shot_id)): Path<(Uuid, String)>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
     let generation = load_generation(&state, &token, id).await?;
+    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    let service = write_token(&state, &token);
     enqueue_job(
         &state,
-        &token,
+        service,
         generation.id,
         generation.workspace_id,
         "shot.regenerate",
@@ -558,8 +601,10 @@ async fn patch_shot(
     Path((id, shot_id)): Path<(Uuid, String)>,
     Json(body): Json<PatchShotRequest>,
 ) -> Result<Json<Generation>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
     let mut generation = load_generation(&state, &token, id).await?;
+    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    let service = write_token(&state, &token);
     let mut board = generation
         .storyboard
         .clone()
@@ -577,7 +622,7 @@ async fn patch_shot(
     let rows: Vec<Generation> = state
         .supabase
         .update(
-            &token,
+            service,
             "generations",
             &eq("id", id),
             json!({ "storyboard": board }),
@@ -595,11 +640,13 @@ async fn reassemble_generation(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
     let generation = load_generation(&state, &token, id).await?;
+    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    let service = write_token(&state, &token);
     enqueue_job(
         &state,
-        &token,
+        service,
         generation.id,
         generation.workspace_id,
         "generation.reassemble",
@@ -639,8 +686,10 @@ async fn edit_generation(
     Path(id): Path<Uuid>,
     Json(body): Json<EditRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
     let generation = load_generation(&state, &token, id).await?;
+    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    let service = write_token(&state, &token).to_string();
     if body.clips.is_empty() {
         return Err(AppError::BadRequest("Ajoute au moins un plan.".into()).into());
     }
@@ -672,21 +721,31 @@ async fn edit_generation(
             asset.kind == "audio" && asset.shot_id.as_deref() == Some(clip.shot_id.as_str())
         });
         clips.push(zyliad_media::edit::EditClip {
-            video_path: storage.path_for(&video.storage_key),
-            voice_path: voice.map(|asset| storage.path_for(&asset.storage_key)),
+            video_path: confined_storage_path(&state.config.storage_dir, &video.storage_key)
+                .await?,
+            voice_path: match voice {
+                Some(asset) => Some(
+                    confined_storage_path(&state.config.storage_dir, &asset.storage_key).await?,
+                ),
+                None => None,
+            },
             in_point: clip.in_point,
             out_point: clip.out_point,
             dialogue: clip.dialogue.clone().unwrap_or_default(),
         });
     }
 
-    let music_path = generation
-        .production_plan
-        .as_ref()
-        .and_then(|plan| plan.get("music_path"))
-        .and_then(|value| value.as_str())
-        .map(|key| storage.path_for(key))
-        .filter(|path| path.exists());
+    let music_path = allowed_generation_music_path(
+        &state.config.storage_dir,
+        generation.workspace_id,
+        generation.id,
+        generation
+            .production_plan
+            .as_ref()
+            .and_then(|plan| plan.get("music_path"))
+            .and_then(|value| value.as_str()),
+    )
+    .await;
 
     let export_id = Uuid::new_v4();
     let export_key = format!(
@@ -702,7 +761,7 @@ async fn edit_generation(
     let ffmpeg = state.config.ffmpeg_path.clone();
     let storage_provider = storage.provider_name().to_string();
     let bg_state = state.clone();
-    let bg_token = token.clone();
+    let bg_token = service.clone();
     let bg_generation = generation.clone();
     let bg_export_key = export_key.clone();
 
@@ -763,8 +822,11 @@ async fn cancel(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
-    cancel_generation(&state.supabase, &token, id)
+    let (token, user) = auth(&state, &headers).await?;
+    let generation = load_generation(&state, &token, id).await?;
+    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    let service = write_token(&state, &token);
+    cancel_generation(&state.supabase, service, id)
         .await
         .map_err(AppError::Other)?;
     Ok(Json(json!({ "ok": true, "status": "cancelled" })))
@@ -775,7 +837,14 @@ async fn preview_story(
     headers: HeaderMap,
     Json(body): Json<StoryPreviewRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let (_token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
+    let _workspace = workspace_for(&state, &token, user.id).await?;
+    if !state.tickets.allow_preview(user.id).await {
+        return Err(AppError::Conflict(
+            "Trop de prévisualisations. Réessaie dans une minute.".into(),
+        )
+        .into());
+    }
     let prompt = validate_prompt(&body.prompt)?;
     let providers = ProviderRegistry::from_config(&state.config);
     let package = zyliad_story::build_package_with_theme(
@@ -881,6 +950,7 @@ async fn asset_playback(
     if asset.workspace_id != workspace.id {
         return Err(AppError::Forbidden("Asset inaccessible.".into()).into());
     }
+    let _ = confined_storage_path(&state.config.storage_dir, &asset.storage_key).await?;
     let mime = asset
         .mime_type
         .clone()
@@ -895,6 +965,9 @@ async fn asset_playback(
             mime,
         )
         .await;
+    if ticket.is_empty() {
+        return Err(AppError::Forbidden("Asset inaccessible.".into()).into());
+    }
     Ok(Json(json!({
         "url": format!("/v1/assets/{}/file?ticket={ticket}", asset.id),
         "expires_in": 180
@@ -918,13 +991,8 @@ async fn asset_file(
             .redeem(ticket, id)
             .await
             .ok_or_else(|| AppError::Unauthorized("Ticket de lecture invalide.".into()))?;
-        let storage = LocalStorage::new(&state.config).map_err(AppError::from)?;
-        return crate::http_range_stream::stream_file(
-            &storage.path_for(&ticket.storage_key),
-            &ticket.mime,
-            &headers,
-        )
-        .await;
+        let path = confined_storage_path(&state.config.storage_dir, &ticket.storage_key).await?;
+        return crate::http_range_stream::stream_file(&path, &ticket.mime, &headers).await;
     }
     let (token, user) = auth(&state, &headers).await?;
     let rows: Vec<Asset> = state
@@ -943,13 +1011,12 @@ async fn asset_file(
     if asset.workspace_id != workspace.id {
         return Err(AppError::Forbidden("Asset inaccessible.".into()).into());
     }
-    let storage = LocalStorage::new(&state.config).map_err(AppError::from)?;
     let mime = asset
         .mime_type
         .clone()
         .unwrap_or_else(|| "application/octet-stream".into());
-    crate::http_range_stream::stream_file(&storage.path_for(&asset.storage_key), &mime, &headers)
-        .await
+    let path = confined_storage_path(&state.config.storage_dir, &asset.storage_key).await?;
+    crate::http_range_stream::stream_file(&path, &mime, &headers).await
 }
 
 async fn webhook(
@@ -958,14 +1025,20 @@ async fn webhook(
     headers: HeaderMap,
     Json(payload): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    if let Some(secret) = &state.config.webhook_secret {
-        let provided = headers
-            .get("x-webhook-secret")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default();
-        if provided != secret {
-            return Err(AppError::Unauthorized("Webhook non signé.".into()).into());
-        }
+    let Some(secret) = state
+        .config
+        .webhook_secret
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    else {
+        return Err(AppError::Unauthorized("Webhook non signé.".into()).into());
+    };
+    let provided = headers
+        .get("x-webhook-secret")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    if !constant_time_eq(provided.as_bytes(), secret.as_bytes()) {
+        return Err(AppError::Unauthorized("Webhook non signé.".into()).into());
     }
 
     let event_id = payload
@@ -975,46 +1048,57 @@ async fn webhook(
         .unwrap_or("anonymous")
         .to_string();
 
-    if let Some(token) = state.supabase.service_token() {
-        let inserted = state
+    if let Some(external_id) = payload
+        .get("job_id")
+        .or_else(|| payload.get("task_id"))
+        .and_then(|v| v.as_str())
+    {
+        if !is_server_issued_job_id(&provider, external_id) {
+            return Err(AppError::BadRequest("Identifiant de tâche invalide.".into()).into());
+        }
+    }
+
+    let Some(token) = state.supabase.service_token() else {
+        return Err(AppError::Other(anyhow::anyhow!("service token missing")).into());
+    };
+    let inserted = state
+        .supabase
+        .insert::<serde_json::Value>(
+            token,
+            "webhook_events",
+            json!({
+                "provider": provider,
+                "event_id": event_id,
+                "payload": payload
+            }),
+        )
+        .await;
+    if inserted.is_err() {
+        return Ok(Json(json!({ "ok": true, "duplicate": true })));
+    }
+
+    if let Some(external_id) = payload
+        .get("job_id")
+        .or_else(|| payload.get("task_id"))
+        .and_then(|v| v.as_str())
+    {
+        if !is_server_issued_job_id(&provider, external_id) {
+            return Err(AppError::BadRequest("Identifiant de tâche invalide.".into()).into());
+        }
+        let status = webhook_status(payload.get("status").and_then(|v| v.as_str()));
+        let _ = state
             .supabase
-            .insert::<serde_json::Value>(
+            .update::<serde_json::Value>(
                 token,
-                "webhook_events",
+                "provider_jobs",
+                &eq("external_job_id", external_id),
                 json!({
-                    "provider": provider,
-                    "event_id": event_id,
-                    "payload": payload
+                    "status": status,
+                    "response_payload": payload,
+                    "last_checked_at": chrono::Utc::now()
                 }),
             )
             .await;
-        if inserted.is_err() {
-            return Ok(Json(json!({ "ok": true, "duplicate": true })));
-        }
-
-        if let Some(external_id) = payload
-            .get("job_id")
-            .or_else(|| payload.get("task_id"))
-            .and_then(|v| v.as_str())
-        {
-            let status = payload
-                .get("status")
-                .and_then(|v| v.as_str())
-                .unwrap_or("processing");
-            let _ = state
-                .supabase
-                .update::<serde_json::Value>(
-                    token,
-                    "provider_jobs",
-                    &eq("external_job_id", external_id),
-                    json!({
-                        "status": status,
-                        "response_payload": payload,
-                        "last_checked_at": chrono::Utc::now()
-                    }),
-                )
-                .await;
-        }
     }
 
     Ok(Json(
@@ -1097,10 +1181,11 @@ pub(crate) async fn enqueue_job(
     payload: serde_json::Value,
     idempotency_key: String,
 ) {
+    let service = state.supabase.service_token().unwrap_or(token);
     let _ = state
         .supabase
         .insert::<serde_json::Value>(
-            token,
+            service,
             "jobs",
             json!({
                 "generation_id": generation_id,
@@ -1154,6 +1239,104 @@ pub(crate) fn spawn_or_defer(
             fail_generation(&bg_state.supabase, &token, generation_id, &err.to_string()).await;
         }
     });
+}
+
+fn write_token<'a>(state: &'a AppState, user_token: &'a str) -> &'a str {
+    state
+        .supabase
+        .service_token()
+        .filter(|token| !token.is_empty())
+        .unwrap_or(user_token)
+}
+
+async fn require_workspace_member(
+    state: &AppState,
+    token: &str,
+    user_id: Uuid,
+    workspace_id: Uuid,
+) -> Result<(), AppError> {
+    let workspace = workspace_for(state, token, user_id).await?;
+    if workspace.id != workspace_id {
+        return Err(AppError::Forbidden("Workspace inaccessible.".into()));
+    }
+    Ok(())
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    let mut diff = left.len() ^ right.len();
+    let max = left.len().max(right.len());
+    for index in 0..max {
+        let a = left.get(index).copied().unwrap_or(0);
+        let b = right.get(index).copied().unwrap_or(0);
+        diff |= (a ^ b) as usize;
+    }
+    diff == 0
+}
+
+fn webhook_status(raw: Option<&str>) -> &'static str {
+    match raw.unwrap_or("processing") {
+        "queued" => "queued",
+        "submitted" => "submitted",
+        "processing" => "processing",
+        "succeeded" | "success" | "completed" => "succeeded",
+        "failed" | "error" => "failed",
+        "cancelled" | "canceled" => "cancelled",
+        _ => "unknown",
+    }
+}
+
+async fn confined_storage_path(storage_dir: &FsPath, key: &str) -> Result<PathBuf, AppError> {
+    if !storage_key_is_safe(key) {
+        return Err(AppError::NotFound("Fichier introuvable.".into()));
+    }
+    let root = tokio::fs::canonicalize(storage_dir)
+        .await
+        .map_err(|_| AppError::NotFound("Fichier introuvable.".into()))?;
+    let candidate = storage_dir.join(key);
+    let canonical = tokio::fs::canonicalize(&candidate)
+        .await
+        .map_err(|_| AppError::NotFound("Fichier introuvable.".into()))?;
+    if !path_is_within(&root, &canonical) {
+        return Err(AppError::NotFound("Fichier introuvable.".into()));
+    }
+    Ok(canonical)
+}
+
+fn path_is_within(root: &FsPath, candidate: &FsPath) -> bool {
+    fn strip_verbatim(path: &FsPath) -> PathBuf {
+        let text = path.to_string_lossy();
+        if let Some(stripped) = text.strip_prefix(r"\\?\") {
+            PathBuf::from(stripped)
+        } else {
+            path.to_path_buf()
+        }
+    }
+    let root = strip_verbatim(root);
+    let candidate = strip_verbatim(candidate);
+    candidate == root || candidate.starts_with(&root)
+}
+
+fn server_music_key(workspace_id: Uuid, generation_id: Uuid, ext: &str) -> String {
+    format!("{workspace_id}/{generation_id}/music/custom.{ext}")
+}
+
+fn is_server_music_key(workspace_id: Uuid, generation_id: Uuid, key: &str) -> bool {
+    ["mp3", "wav", "m4a", "aac", "ogg"]
+        .into_iter()
+        .any(|ext| key == server_music_key(workspace_id, generation_id, ext))
+}
+
+async fn allowed_generation_music_path(
+    storage_dir: &FsPath,
+    workspace_id: Uuid,
+    generation_id: Uuid,
+    stored: Option<&str>,
+) -> Option<PathBuf> {
+    let key = stored?;
+    if !is_server_music_key(workspace_id, generation_id, key) {
+        return None;
+    }
+    confined_storage_path(storage_dir, key).await.ok()
 }
 
 pub(crate) async fn auth(

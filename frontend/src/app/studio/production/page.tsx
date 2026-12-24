@@ -29,6 +29,7 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { readStoredTheme, storeTheme, themeById, type ThemeId } from "@/lib/themes";
 import { api } from "@/lib/api";
 import { blobToDataUrl, clearCustomMusic, readCustomMusic } from "@/lib/musicStore";
+import { readVideoPhotoRaw } from "@/lib/videoPhoto";
 import type { Generation, Project } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -87,19 +88,24 @@ function ProductionForm() {
       setReferencePhoto(null);
       return;
     }
-    try {
-      const raw = sessionStorage.getItem("zyliad-video-reference-photo");
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as { base64?: string; mime?: string };
-      if (!parsed.base64) return;
-      setReferencePhoto(
-        parsed.base64.startsWith("data:")
-          ? parsed.base64
-          : `data:${parsed.mime || "image/jpeg"};base64,${parsed.base64}`,
-      );
-    } catch {
-      setReferencePhoto(null);
-    }
+    void readVideoPhotoRaw()
+      .then((raw) => {
+        if (!raw) {
+          setReferencePhoto(null);
+          return;
+        }
+        const parsed = JSON.parse(raw) as { base64?: string; mime?: string };
+        if (!parsed.base64) {
+          setReferencePhoto(null);
+          return;
+        }
+        setReferencePhoto(
+          parsed.base64.startsWith("data:")
+            ? parsed.base64
+            : `data:${parsed.mime || "image/jpeg"};base64,${parsed.base64}`,
+        );
+      })
+      .catch(() => setReferencePhoto(null));
   }, [search]);
 
   useEffect(() => {

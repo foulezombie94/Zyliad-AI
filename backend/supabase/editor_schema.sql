@@ -64,19 +64,16 @@ alter table public.editor_docs enable row level security;
 alter table public.editor_export_jobs enable row level security;
 
 drop policy if exists editor_uploads_owner on public.editor_uploads;
-create policy editor_uploads_owner on public.editor_uploads
-  for all to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (
-    user_id = (select auth.uid())
-    and is_workspace_member(workspace_id)
-  );
+drop policy if exists editor_uploads_select on public.editor_uploads;
+create policy editor_uploads_select on public.editor_uploads
+  for select to authenticated
+  using (is_workspace_member(workspace_id));
 
 drop policy if exists editor_docs_owner on public.editor_docs;
-create policy editor_docs_owner on public.editor_docs
-  for all to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
+drop policy if exists editor_docs_select on public.editor_docs;
+create policy editor_docs_select on public.editor_docs
+  for select to authenticated
+  using (is_workspace_member(workspace_id));
 
 drop policy if exists editor_export_jobs_select on public.editor_export_jobs;
 create policy editor_export_jobs_select on public.editor_export_jobs
@@ -84,22 +81,19 @@ create policy editor_export_jobs_select on public.editor_export_jobs
   using (user_id = (select auth.uid()) and is_workspace_member(workspace_id));
 
 drop policy if exists editor_export_jobs_insert on public.editor_export_jobs;
-create policy editor_export_jobs_insert on public.editor_export_jobs
-  for insert to authenticated
-  with check (
-    user_id = (select auth.uid())
-    and is_workspace_member(workspace_id)
-  );
-
 drop policy if exists editor_export_jobs_update on public.editor_export_jobs;
-create policy editor_export_jobs_update on public.editor_export_jobs
-  for update to authenticated
-  using (user_id = (select auth.uid()) and is_workspace_member(workspace_id))
-  with check (user_id = (select auth.uid()) and is_workspace_member(workspace_id));
 
-grant select, insert, update, delete on public.editor_uploads to authenticated, service_role;
-grant select, insert, update, delete on public.editor_docs to authenticated, service_role;
-grant select, insert, update on public.editor_export_jobs to authenticated, service_role;
+revoke all on public.editor_uploads from authenticated;
+grant select on public.editor_uploads to authenticated;
+grant select, insert, update, delete on public.editor_uploads to service_role;
+
+revoke all on public.editor_docs from authenticated;
+grant select on public.editor_docs to authenticated;
+grant select, insert, update, delete on public.editor_docs to service_role;
+
+revoke all on public.editor_export_jobs from authenticated;
+grant select on public.editor_export_jobs to authenticated;
+grant select, insert, update, delete on public.editor_export_jobs to service_role;
 
 create or replace function public.claim_editor_export_job(worker text)
 returns setof public.editor_export_jobs
@@ -162,8 +156,8 @@ begin
 end;
 $$;
 
-revoke all on function public.claim_own_editor_export_job(uuid) from public, anon;
-grant execute on function public.claim_own_editor_export_job(uuid) to authenticated, service_role;
+revoke all on function public.claim_own_editor_export_job(uuid) from public, anon, authenticated;
+grant execute on function public.claim_own_editor_export_job(uuid) to service_role;
 
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('editor', 'editor', false, 83886080)

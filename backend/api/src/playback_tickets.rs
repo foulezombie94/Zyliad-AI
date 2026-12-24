@@ -1,15 +1,20 @@
 use std::collections::HashMap;
+use std::path::{Component, Path};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
+const PREVIEW_WINDOW: Duration = Duration::from_secs(60);
+const PREVIEW_MAX: usize = 8;
+
 #[derive(Clone)]
 pub struct TicketHub {
     inner: Arc<Mutex<HashMap<String, Ticket>>>,
     sse: Arc<Mutex<HashMap<String, SseTicket>>>,
     editor: Arc<Mutex<HashMap<String, EditorTicket>>>,
+    preview: Arc<Mutex<HashMap<Uuid, Vec<Instant>>>>,
 }
 
 #[derive(Clone)]
@@ -46,13 +51,57 @@ impl Default for TicketHub {
     }
 }
 
+/// Relative storage keys only: no absolute paths, prefixes, or parent segments.
+pub fn storage_key_is_safe(key: &str) -> bool {
+    if key.is_empty() || key.len() > 512 || key.contains('\0') || key.contains("..") {
+        return false;
+    }
+    if key.contains('\\') || key.contains(':') {
+        return false;
+    }
+    let path = Path::new(key);
+    if path.is_absolute() {
+        return false;
+    }
+    let mut saw_normal = false;
+    for component in path.components() {
+        match component {
+            Component::Normal(_) => saw_normal = true,
+            Component::CurDir
+            | Component::ParentDir
+            | Component::RootDir
+            | Component::Prefix(_) => return false,
+        }
+    }
+    saw_normal
+}
+
 impl TicketHub {
     pub fn new() -> Self {
         Self {
             inner: Arc::new(Mutex::new(HashMap::new())),
             sse: Arc::new(Mutex::new(HashMap::new())),
             editor: Arc::new(Mutex::new(HashMap::new())),
+            preview: Arc::new(Mutex::new(HashMap::new())),
         }
+    }
+
+    pub async fn allow_preview(&self, user_id: Uuid) -> bool {
+        if user_id.is_nil() {
+            return false;
+        }
+        let now = Instant::now();
+        let mut guard = self.preview.lock().await;
+        guard.retain(|_, stamps| {
+            stamps.retain(|stamp| now.duration_since(*stamp) < PREVIEW_WINDOW);
+            !stamps.is_empty()
+        });
+        let stamps = guard.entry(user_id).or_default();
+        if stamps.len() >= PREVIEW_MAX {
+            return false;
+        }
+        stamps.push(now);
+        true
     }
 
     pub async fn issue(
@@ -64,6 +113,9 @@ impl TicketHub {
         mime: String,
     ) -> String {
         self.cleanup().await;
+        if !storage_key_is_safe(&storage_key) {
+            return String::new();
+        }
         let ticket = Uuid::new_v4().to_string();
         self.inner.lock().await.insert(
             ticket.clone(),
@@ -88,6 +140,7 @@ impl TicketHub {
             || entry.user_id.is_nil()
             || entry.workspace_id.is_nil()
             || entry.storage_key.is_empty()
+            || !storage_key_is_safe(&entry.storage_key)
         {
             return None;
         }
@@ -182,5 +235,9 @@ impl TicketHub {
             .lock()
             .await
             .retain(|_, ticket| ticket.expires > now);
+        self.preview.lock().await.retain(|_, stamps| {
+            stamps.retain(|stamp| now.duration_since(*stamp) < PREVIEW_WINDOW);
+            !stamps.is_empty()
+        });
     }
 }

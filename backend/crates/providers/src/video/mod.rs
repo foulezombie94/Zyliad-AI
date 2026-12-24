@@ -1,5 +1,8 @@
+pub mod ids;
 pub mod kling;
 pub mod veo;
+
+pub use ids::is_server_issued_job_id;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};

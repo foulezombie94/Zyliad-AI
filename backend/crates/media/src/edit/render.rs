@@ -6,14 +6,22 @@ use super::timeline_math::{
 use super::types::*;
 use std::sync::atomic::Ordering;
 
+const MAX_TIMELINE_DURATION: f64 = 600.0;
+const MAX_TIMELINE_TRACKS: usize = 32;
+const MAX_TIMELINE_CLIPS: usize = 200;
+
 pub async fn render_timeline(request: TimelineRender<'_>) -> anyhow::Result<f64> {
     if request.cancel.load(Ordering::Relaxed) {
         anyhow::bail!("Export annulé.");
     }
+    validate_timeline_limits(request.timeline)?;
     tokio::fs::create_dir_all(request.work).await?;
     let (width, height) = canvas_size(&request.timeline.ratio, &request.timeline.resolution);
     let fps = if request.timeline.fps == 24 { 24 } else { 30 };
     let duration = timeline_duration(request.timeline).max(0.2);
+    if !duration.is_finite() || duration > MAX_TIMELINE_DURATION {
+        anyhow::bail!("Durée de timeline trop longue.");
+    }
     (request.on_progress)(0.02, 0.0);
 
     let encoder = pick_encoder(request.ffmpeg).await;
@@ -362,6 +370,23 @@ pub async fn render_timeline(request: TimelineRender<'_>) -> anyhow::Result<f64>
     .await?;
     (request.on_progress)(1.0, duration);
     Ok(duration)
+}
+
+fn validate_timeline_limits(timeline: &super::types::TimelineExport) -> anyhow::Result<()> {
+    if timeline.tracks.len() > MAX_TIMELINE_TRACKS {
+        anyhow::bail!("Trop de pistes dans la timeline.");
+    }
+    let clip_count: usize = timeline.tracks.iter().map(|track| track.clips.len()).sum();
+    if clip_count > MAX_TIMELINE_CLIPS {
+        anyhow::bail!("Trop de clips dans la timeline.");
+    }
+    if timeline.duration.is_finite() && timeline.duration > MAX_TIMELINE_DURATION {
+        anyhow::bail!("Durée de timeline trop longue.");
+    }
+    if !timeline.duration.is_finite() && timeline.duration != 0.0 {
+        anyhow::bail!("Durée de timeline invalide.");
+    }
+    Ok(())
 }
 
 struct ClipInput {

@@ -30,6 +30,7 @@ pub async fn stream_file(
     match range {
         ByteRange::Unsatisfiable => Ok(Response::builder()
             .status(StatusCode::RANGE_NOT_SATISFIABLE)
+            .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
             .header(header::ACCEPT_RANGES, "bytes")
             .header(header::CONTENT_RANGE, format!("bytes */{total}"))
             .header(header::CONTENT_LENGTH, "0")
@@ -79,6 +80,7 @@ async fn stream_span(
 
     let mut builder = Response::builder()
         .header(header::CONTENT_TYPE, mime)
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_LENGTH, length.to_string())
         .header(header::CACHE_CONTROL, "private, no-store");
@@ -203,6 +205,13 @@ mod tests {
                 .get(axum::http::header::CONTENT_TYPE)
                 .unwrap(),
             "video/mp4"
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get(axum::http::header::X_CONTENT_TYPE_OPTIONS)
+                .unwrap(),
+            "nosniff"
         );
         assert_eq!(
             response

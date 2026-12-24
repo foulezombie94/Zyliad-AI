@@ -1,6 +1,8 @@
+import { currentUserId } from "@/lib/sessionUser";
+
 const DB_NAME = "zyliad-video";
 const STORE = "music";
-const KEY = "custom";
+const LEGACY_KEY = "custom";
 
 export type StoredMusic = {
   blob: Blob;
@@ -29,14 +31,22 @@ function mimeFromName(name: string) {
   return "audio/mpeg";
 }
 
+async function musicKey() {
+  const userId = await currentUserId();
+  if (!userId) throw new Error("Session requise.");
+  return userId;
+}
+
 export async function saveCustomMusic(file: File) {
+  const key = await musicKey();
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
     tx.objectStore(STORE).put(
       { blob: file, mime: file.type || mimeFromName(file.name), name: file.name },
-      KEY,
+      key,
     );
+    tx.objectStore(STORE).delete(LEGACY_KEY);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Impossible d'enregistrer la musique."));
   });
@@ -44,10 +54,12 @@ export async function saveCustomMusic(file: File) {
 }
 
 export async function readCustomMusic(): Promise<StoredMusic | null> {
+  const userId = await currentUserId();
+  if (!userId) return null;
   const db = await openDb();
   const value = await new Promise<StoredMusic | null>((resolve, reject) => {
     const tx = db.transaction(STORE, "readonly");
-    const request = tx.objectStore(STORE).get(KEY);
+    const request = tx.objectStore(STORE).get(userId);
     request.onsuccess = () => resolve((request.result as StoredMusic | undefined) ?? null);
     request.onerror = () => reject(request.error ?? new Error("Impossible de lire la musique."));
   });
@@ -56,10 +68,23 @@ export async function readCustomMusic(): Promise<StoredMusic | null> {
 }
 
 export async function clearCustomMusic() {
+  const userId = await currentUserId();
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).delete(KEY);
+    if (userId) tx.objectStore(STORE).delete(userId);
+    tx.objectStore(STORE).delete(LEGACY_KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Impossible d'effacer la musique."));
+  });
+  db.close();
+}
+
+export async function clearAllCustomMusic() {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).clear();
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Impossible d'effacer la musique."));
   });

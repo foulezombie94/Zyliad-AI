@@ -41,11 +41,26 @@ export function resolveApiUrl(url: string) {
   return `${API_URL}${url.startsWith("/") ? url : `/${url}`}`;
 }
 
-export async function mediaUrl(assetId: string, width?: number) {
-  const payload = await api<{ url: string; expires_in?: number }>(`/v1/assets/${assetId}/playback`);
-  const url = resolveApiUrl(payload.url);
-  if (!width || /[?&]ticket=/.test(url)) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}w=${width}`;
+const blobUrlsByPath = new Map<string, string>();
+
+export async function authorizedBlobUrl(path: string) {
+  const headers = new Headers(await authHeader());
+  const response = await fetch(`${API_URL}${path}`, { headers });
+  if (!response.ok) throw new Error(await response.text());
+  const previous = blobUrlsByPath.get(path);
+  if (previous) URL.revokeObjectURL(previous);
+  const url = URL.createObjectURL(await response.blob());
+  blobUrlsByPath.set(path, url);
+  return url;
+}
+
+export function revokeAuthorizedBlobUrls() {
+  for (const url of blobUrlsByPath.values()) URL.revokeObjectURL(url);
+  blobUrlsByPath.clear();
+}
+
+export async function mediaUrl(assetId: string, _width?: number) {
+  return authorizedBlobUrl(`/v1/assets/${encodeURIComponent(assetId)}/file`);
 }
 
 export { API_URL };

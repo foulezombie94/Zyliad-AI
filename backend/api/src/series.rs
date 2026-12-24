@@ -10,7 +10,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
-use zyliad_core::credits::{current_balance, reserve};
+use zyliad_core::credits::reserve;
 use zyliad_core::error::AppError;
 use zyliad_core::models::{
     AttachSeriesCharacterRequest, Character, CreateEpisodeRequest, CreateSeriesRequest, Episode,
@@ -105,10 +105,10 @@ pub async fn create_series(
     Json(body): Json<CreateSeriesRequest>,
 ) -> Result<Json<Series>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
-    let title = body.title.trim();
-    if title.len() < 2 {
-        return Err(AppError::BadRequest("Le nom de la série est trop court.".into()).into());
-    }
+    let title = bound_series_title(body.title.trim())?;
+    let logline = bound_optional_text(body.logline.as_deref(), MAX_LOGLINE, "Le logline")?;
+    let custom_style =
+        bound_optional_text(body.custom_style.as_deref(), MAX_CUSTOM_STYLE, "Le style")?;
     let theme = normalize_theme(body.theme.as_deref());
     let image_model = normalize_image_model(body.image_model.as_deref());
     let video_model = normalize_video_model(body.video_model.as_deref());
@@ -129,9 +129,9 @@ pub async fn create_series(
                 "workspace_id": workspace.id,
                 "created_by": user.id,
                 "title": title,
-                "logline": body.logline.unwrap_or_default(),
+                "logline": logline.clone().unwrap_or_default(),
                 "theme": theme,
-                "custom_style": body.custom_style,
+                "custom_style": custom_style,
                 "format": format,
                 "image_model": image_model,
                 "video_model": video_model,
@@ -216,10 +216,10 @@ pub async fn patch_series(
     let _ = load_series(&state, &token, id).await?;
     let mut patch = json!({ "updated_at": chrono::Utc::now() });
     if let Some(title) = body.title {
-        patch["title"] = json!(title);
+        patch["title"] = json!(bound_series_title(title.trim())?);
     }
     if let Some(logline) = body.logline {
-        patch["logline"] = json!(logline);
+        patch["logline"] = json!(bound_text(&logline, MAX_LOGLINE, "Le logline")?);
     }
     if let Some(format) = body.format {
         patch["format"] = json!(format);
@@ -228,7 +228,7 @@ pub async fn patch_series(
         patch["status"] = json!(status);
     }
     if let Some(custom_style) = body.custom_style {
-        patch["custom_style"] = json!(custom_style);
+        patch["custom_style"] = json!(bound_text(&custom_style, MAX_CUSTOM_STYLE, "Le style")?);
     }
     if let Some(image_model) = body.image_model {
         patch["image_model"] = json!(normalize_image_model(Some(&image_model)));
@@ -461,10 +461,16 @@ pub async fn preview_episode(
     headers: HeaderMap,
     Path((id, episode_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<EpisodeDetail>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
+    if !state.tickets.allow_preview(user.id).await {
+        return Err(AppError::Conflict(
+            "Trop de prévisualisations. Réessaie dans une minute.".into(),
+        )
+        .into());
+    }
     let series = load_series(&state, &token, id).await?;
     let episode = load_episode(&state, &token, id, episode_id).await?;
-    let context = series_context(&state, &token, &series).await?;
+    let context = validate_series_context(&series_context(&state, &token, &series).await?)?;
     let prompt = format!(
         "{}\n{}\nContexte série :\n{context}",
         episode.prompt,
@@ -582,11 +588,8 @@ pub async fn generate_episode(
         .await?;
         episode = load_episode(&state, &token, id, episode_id).await?;
     }
-    let credits = current_balance(&state.supabase, &token, series.workspace_id).await?;
-    if credits < 24.0 {
-        return Err(AppError::Conflict("Crédits insuffisants.".into()).into());
-    }
-    let context = series_context(&state, &token, &series).await?;
+    let write_token = write_token(&state, &token);
+    let context = validate_series_context(&series_context(&state, &token, &series).await?)?;
     let production_prompt = format!(
         "{}\n{}\nContexte série :\n{context}\nScript:\n{}",
         episode.prompt,
@@ -616,7 +619,7 @@ pub async fn generate_episode(
     let generations: Vec<Generation> = state
         .supabase
         .insert(
-            &token,
+            write_token,
             "generations",
             json!({
                 "project_id": project.id,
@@ -642,14 +645,24 @@ pub async fn generate_episode(
         .into_iter()
         .next()
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("generation insert failed")))?;
-    reserve(
+    if let Err(err) = reserve(
         &state.supabase,
-        &token,
+        write_token,
         series.workspace_id,
         generation.id,
         24.0,
     )
-    .await?;
+    .await
+    {
+        let _ = zyliad_media::pipeline::fail_generation(
+            &state.supabase,
+            write_token,
+            generation.id,
+            "Réservation de crédits impossible.",
+        )
+        .await;
+        return Err(err.into());
+    }
     let _ = state
         .supabase
         .update::<Episode>(
@@ -666,7 +679,7 @@ pub async fn generate_episode(
         .await;
     enqueue_job(
         &state,
-        &token,
+        write_token,
         generation.id,
         series.workspace_id,
         "generation.run",
@@ -683,9 +696,15 @@ pub async fn episode_ideas(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Value>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
+    if !state.tickets.allow_preview(user.id).await {
+        return Err(AppError::Conflict(
+            "Trop de prévisualisations. Réessaie dans une minute.".into(),
+        )
+        .into());
+    }
     let series = load_series(&state, &token, id).await?;
-    let context = series_context(&state, &token, &series).await?;
+    let context = validate_series_context(&series_context(&state, &token, &series).await?)?;
     let providers = ProviderRegistry::from_config(&state.config);
     let ideas = match providers
         .llm
@@ -733,7 +752,7 @@ pub async fn patch_memory(
     let _ = load_memory(&state, &token, &series).await?;
     let mut patch = json!({ "updated_at": chrono::Utc::now() });
     if let Some(summary) = body.summary {
-        patch["summary"] = json!(summary);
+        patch["summary"] = json!(bound_text(&summary, MAX_SUMMARY, "Le résumé")?);
     }
     if let Some(events) = body.events {
         patch["events"] = events;
@@ -938,6 +957,7 @@ async fn remember_episode(
     } else {
         format!("{} | E{}: {summary}", memory.summary, episode.number)
     };
+    let next_summary = truncate_chars(&next_summary, MAX_SUMMARY);
     let _: Vec<SeriesMemory> = state
         .supabase
         .update(
@@ -976,6 +996,104 @@ fn normalize_video_model(model: Option<&str>) -> &'static str {
         "seedance-2-mini" => "seedance-2-mini",
         "happyhorse-11" => "happyhorse-11",
         _ => "veo-31-fast",
+    }
+}
+
+const MAX_TITLE: usize = 120;
+const MAX_LOGLINE: usize = 2000;
+const MAX_CUSTOM_STYLE: usize = 2000;
+const MAX_SUMMARY: usize = 4000;
+
+fn write_token<'a>(state: &'a AppState, user_token: &'a str) -> &'a str {
+    state
+        .supabase
+        .service_token()
+        .filter(|token| !token.is_empty())
+        .unwrap_or(user_token)
+}
+
+fn bound_series_title(title: &str) -> Result<String, AppError> {
+    if title.chars().count() < 2 {
+        return Err(AppError::BadRequest(
+            "Le nom de la série est trop court.".into(),
+        ));
+    }
+    bound_text(title, MAX_TITLE, "Le nom de la série")
+}
+
+fn bound_optional_text(
+    value: Option<&str>,
+    max: usize,
+    label: &str,
+) -> Result<Option<String>, AppError> {
+    match value {
+        Some(text) => Ok(Some(bound_text(text, max, label)?)),
+        None => Ok(None),
+    }
+}
+
+fn bound_text(value: &str, max: usize, label: &str) -> Result<String, AppError> {
+    if value.chars().count() > max {
+        return Err(AppError::BadRequest(format!(
+            "{label} dépasse la limite de {max} caractères."
+        )));
+    }
+    Ok(value.to_string())
+}
+
+fn truncate_chars(value: &str, max: usize) -> String {
+    value.chars().take(max).collect()
+}
+
+fn truncate_bytes(value: &str, max: usize) -> String {
+    if value.len() <= max {
+        return value.to_string();
+    }
+    let mut end = max;
+    while end > 0 && !value.is_char_boundary(end) {
+        end -= 1;
+    }
+    value[..end].to_string()
+}
+
+fn validate_series_context(context: &str) -> Result<String, AppError> {
+    let trimmed = context.trim();
+    if trimmed.is_empty() {
+        return Ok(String::new());
+    }
+    let mut start = 0;
+    while start < trimmed.len() {
+        let mut end = (start + 4000).min(trimmed.len());
+        while end > start && !trimmed.is_char_boundary(end) {
+            end -= 1;
+        }
+        if end == start {
+            break;
+        }
+        let window = &trimmed[start..end];
+        if window.len() >= 12 {
+            validate_prompt(window)?;
+        } else {
+            let mut padded = window.to_string();
+            while padded.len() < 12 {
+                padded.push(' ');
+            }
+            validate_prompt(&padded)?;
+        }
+        if end == trimmed.len() {
+            break;
+        }
+        let mut next = end.saturating_sub(32);
+        while next > start && !trimmed.is_char_boundary(next) {
+            next -= 1;
+        }
+        start = if next <= start { end } else { next };
+    }
+    let bounded = truncate_bytes(trimmed, 4000);
+    if bounded.trim().len() >= 12 {
+        Ok(validate_prompt(bounded.trim())?)
+    } else {
+        Ok(bounded)
     }
 }
 

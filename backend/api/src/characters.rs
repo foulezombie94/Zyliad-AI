@@ -259,14 +259,9 @@ pub async fn finalize_portrait(
         tokio::fs::write(&raw_path, &bytes)
             .await
             .map_err(|e| AppError::Other(e.into()))?;
-        if normalize_reference_portrait(&state.config.ffmpeg_path, &raw_path, &output)
+        normalize_reference_portrait(&state.config.ffmpeg_path, &raw_path, &output)
             .await
-            .is_err()
-        {
-            tokio::fs::write(&output, &bytes)
-                .await
-                .map_err(|e| AppError::Other(e.into()))?;
-        }
+            .map_err(AppError::from)?;
     } else {
         let description = body
             .appearance
@@ -291,12 +286,13 @@ pub async fn finalize_portrait(
             })
             .unwrap_or_else(|| "realistic".into());
         let theme_image = theme_image_path(&theme);
+        let render_theme = allowed_theme_name(&theme).unwrap_or("realistic");
         render_description_portrait(
             &state.config.ffmpeg_path,
             &output,
             &character.name,
             &description,
-            &theme,
+            render_theme,
             theme_image.as_deref(),
         )
         .await
@@ -304,10 +300,11 @@ pub async fn finalize_portrait(
     }
 
     let mime = "image/jpeg".to_string();
+    let write_token = write_token(state, token);
     let assets: Vec<Value> = state
         .supabase
         .insert(
-            token,
+            write_token,
             "assets",
             json!({
                 "workspace_id": character.workspace_id,
@@ -366,7 +363,47 @@ fn merge_text(current: &Value, key: &str, next: Option<&str>) -> Value {
     Value::Object(object)
 }
 
+fn write_token<'a>(state: &'a AppState, user_token: &'a str) -> &'a str {
+    state
+        .supabase
+        .service_token()
+        .filter(|token| !token.is_empty())
+        .unwrap_or(user_token)
+}
+
+fn allowed_theme_name(theme: &str) -> Option<&'static str> {
+    let theme = theme.trim();
+    if theme.is_empty()
+        || theme.contains('/')
+        || theme.contains('\\')
+        || theme.contains("..")
+        || theme.contains('\0')
+        || std::path::Path::new(theme)
+            .components()
+            .any(|component| !matches!(component, std::path::Component::Normal(_)))
+        || std::path::Path::new(theme).components().count() != 1
+    {
+        return None;
+    }
+    match theme {
+        "fruit" => Some("fruit"),
+        "anime" => Some("anime"),
+        "horror" => Some("horror"),
+        "clay" => Some("clay"),
+        "animals" => Some("animals"),
+        "objects" => Some("objects"),
+        "micro-drama" => Some("micro-drama"),
+        "pov" => Some("pov"),
+        "vlog" => Some("vlog"),
+        "explainer" => Some("explainer"),
+        "custom" => Some("custom"),
+        "realistic" => Some("realistic"),
+        _ => None,
+    }
+}
+
 fn theme_image_path(theme: &str) -> Option<std::path::PathBuf> {
+    let theme = allowed_theme_name(theme)?;
     let file = format!("{theme}.jpg");
     let candidates = [
         std::path::PathBuf::from("../frontend/public/themes").join(&file),
@@ -397,6 +434,9 @@ fn normalize_source(source: Option<&str>) -> &'static str {
 
 fn decode_image(raw: &str) -> Result<Vec<u8>, AppError> {
     let payload = raw.split(',').next_back().unwrap_or(raw).trim();
+    if payload.len() > 3_400_000 {
+        return Err(AppError::BadRequest("L'image est trop lourde.".into()));
+    }
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(payload)
         .map_err(|_| AppError::BadRequest("Image illisible.".into()))?;
@@ -406,5 +446,26 @@ fn decode_image(raw: &str) -> Result<Vec<u8>, AppError> {
     if bytes.is_empty() {
         return Err(AppError::BadRequest("Image vide.".into()));
     }
+    if sniff_image_mime(&bytes).is_none() {
+        return Err(AppError::BadRequest(
+            "Le fichier n'est pas une image prise en charge.".into(),
+        ));
+    }
     Ok(bytes)
+}
+
+fn sniff_image_mime(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.len() >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF {
+        Some("image/jpeg")
+    } else if bytes.len() >= 8
+        && bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A])
+    {
+        Some("image/png")
+    } else if bytes.len() >= 6 && (bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a")) {
+        Some("image/gif")
+    } else if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
 }

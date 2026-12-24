@@ -127,7 +127,14 @@ create table if not exists public.assets (
     check (role = any (array['source'::text, 'temporary'::text, 'export'::text])),
   storage_provider text not null default 'local'::text
     check (storage_provider = any (array['local'::text, 'r2'::text, 'supabase'::text])),
-  storage_key text not null,
+  storage_key text not null
+    check (
+      char_length(storage_key) > 0
+      and position('..' in storage_key) = 0
+      and left(storage_key, 1) <> '/'
+      and left(storage_key, 1) <> '\'
+      and storage_key !~ '^[A-Za-z]:'
+    ),
   mime_type text,
   byte_size bigint,
   duration_ms integer,
@@ -396,6 +403,8 @@ select pg_temp.add_constraint_if_missing('public.assets'::regclass, 'assets_proj
   'foreign key (project_id) references public.projects (id) on delete cascade');
 select pg_temp.add_constraint_if_missing('public.assets'::regclass, 'assets_workspace_id_fkey',
   'foreign key (workspace_id) references public.workspaces (id) on delete cascade');
+select pg_temp.add_constraint_if_missing('public.assets'::regclass, 'assets_storage_key_check',
+  'check (char_length(storage_key) > 0 and position(''..'' in storage_key) = 0 and left(storage_key, 1) <> ''/'' and left(storage_key, 1) <> ''\'' and storage_key !~ ''^[A-Za-z]:'')');
 select pg_temp.add_constraint_if_missing('public.characters'::regclass, 'characters_generation_id_fkey',
   'foreign key (generation_id) references public.generations (id) on delete set null');
 select pg_temp.add_constraint_if_missing('public.characters'::regclass, 'characters_project_id_fkey',
@@ -620,6 +629,239 @@ $$;
 
 revoke all on function public.handle_new_user() from public, anon, authenticated, service_role;
 
+-- Credit mutations are service_role only. Balance is SUM(amount) under a
+-- workspace row lock so concurrent reserves cannot overspend.
+create or replace function public.reserve_workspace_credits(
+  p_workspace_id uuid,
+  p_generation_id uuid,
+  p_amount numeric,
+  p_idempotency_key text
+) returns numeric
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_balance numeric;
+  v_existing public.credit_ledger%rowtype;
+  v_generation_workspace uuid;
+begin
+  if p_workspace_id is null or p_generation_id is null then
+    raise exception 'workspace_id and generation_id are required';
+  end if;
+  if p_amount is null or p_amount <= 0 then
+    raise exception 'reserve amount must be positive';
+  end if;
+  if p_idempotency_key is null or length(btrim(p_idempotency_key)) = 0 then
+    raise exception 'idempotency_key is required';
+  end if;
+
+  perform 1
+  from public.workspaces w
+  where w.id = p_workspace_id
+  for update;
+  if not found then
+    raise exception 'workspace not found';
+  end if;
+
+  select g.workspace_id
+    into v_generation_workspace
+  from public.generations g
+  where g.id = p_generation_id;
+  if v_generation_workspace is distinct from p_workspace_id then
+    raise exception 'generation does not belong to workspace';
+  end if;
+
+  select *
+    into v_existing
+  from public.credit_ledger l
+  where l.idempotency_key = p_idempotency_key;
+  if found then
+    if v_existing.workspace_id is distinct from p_workspace_id then
+      raise exception 'idempotency_key already used';
+    end if;
+    select coalesce(sum(l.amount), 0)
+      into v_balance
+    from public.credit_ledger l
+    where l.workspace_id = p_workspace_id;
+    return v_balance;
+  end if;
+
+  select coalesce(sum(l.amount), 0)
+    into v_balance
+  from public.credit_ledger l
+  where l.workspace_id = p_workspace_id;
+
+  if v_balance < p_amount then
+    raise exception 'insufficient credits';
+  end if;
+
+  v_balance := v_balance - p_amount;
+
+  insert into public.credit_ledger (
+    workspace_id,
+    generation_id,
+    entry_type,
+    amount,
+    balance_after,
+    idempotency_key,
+    metadata
+  ) values (
+    p_workspace_id,
+    p_generation_id,
+    'reserve',
+    -p_amount,
+    v_balance,
+    p_idempotency_key,
+    jsonb_build_object('reserved', p_amount)
+  );
+
+  return v_balance;
+end;
+$$;
+
+revoke all on function public.reserve_workspace_credits(uuid, uuid, numeric, text)
+  from public, anon, authenticated;
+grant execute on function public.reserve_workspace_credits(uuid, uuid, numeric, text)
+  to service_role;
+
+create or replace function public.append_workspace_credit(
+  p_workspace_id uuid,
+  p_generation_id uuid,
+  p_entry_type text,
+  p_amount numeric,
+  p_idempotency_key text
+) returns numeric
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_balance numeric;
+  v_existing public.credit_ledger%rowtype;
+  v_generation_workspace uuid;
+begin
+  if p_workspace_id is null then
+    raise exception 'workspace_id is required';
+  end if;
+  if p_entry_type is null or p_entry_type not in (
+    'grant', 'capture', 'refund', 'purchase', 'adjustment'
+  ) then
+    raise exception 'entry_type must be grant, capture, refund, purchase, or adjustment';
+  end if;
+  if p_amount is null then
+    raise exception 'amount is required';
+  end if;
+  if p_idempotency_key is null or length(btrim(p_idempotency_key)) = 0 then
+    raise exception 'idempotency_key is required';
+  end if;
+
+  perform 1
+  from public.workspaces w
+  where w.id = p_workspace_id
+  for update;
+  if not found then
+    raise exception 'workspace not found';
+  end if;
+
+  if p_generation_id is not null then
+    select g.workspace_id
+      into v_generation_workspace
+    from public.generations g
+    where g.id = p_generation_id;
+    if v_generation_workspace is distinct from p_workspace_id then
+      raise exception 'generation does not belong to workspace';
+    end if;
+  end if;
+
+  select *
+    into v_existing
+  from public.credit_ledger l
+  where l.idempotency_key = p_idempotency_key;
+  if found then
+    if v_existing.workspace_id is distinct from p_workspace_id then
+      raise exception 'idempotency_key already used';
+    end if;
+    select coalesce(sum(l.amount), 0)
+      into v_balance
+    from public.credit_ledger l
+    where l.workspace_id = p_workspace_id;
+    return v_balance;
+  end if;
+
+  select coalesce(sum(l.amount), 0)
+    into v_balance
+  from public.credit_ledger l
+  where l.workspace_id = p_workspace_id;
+
+  if v_balance + p_amount < 0 then
+    raise exception 'insufficient credits';
+  end if;
+
+  v_balance := v_balance + p_amount;
+
+  insert into public.credit_ledger (
+    workspace_id,
+    generation_id,
+    entry_type,
+    amount,
+    balance_after,
+    idempotency_key,
+    metadata
+  ) values (
+    p_workspace_id,
+    p_generation_id,
+    p_entry_type,
+    p_amount,
+    v_balance,
+    p_idempotency_key,
+    '{}'::jsonb
+  );
+
+  return v_balance;
+end;
+$$;
+
+revoke all on function public.append_workspace_credit(uuid, uuid, text, numeric, text)
+  from public, anon, authenticated;
+grant execute on function public.append_workspace_credit(uuid, uuid, text, numeric, text)
+  to service_role;
+
+create or replace function public.jobs_generation_same_workspace()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.generation_id is null then
+    return new;
+  end if;
+  if new.workspace_id is null then
+    raise exception 'jobs.generation_id requires jobs.workspace_id';
+  end if;
+  if not exists (
+    select 1
+    from public.generations g
+    where g.id = new.generation_id
+      and g.workspace_id = new.workspace_id
+  ) then
+    raise exception 'jobs.generation_id must belong to the same workspace_id';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.jobs_generation_same_workspace()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists jobs_generation_same_workspace on public.jobs;
+create trigger jobs_generation_same_workspace
+  before insert or update of generation_id, workspace_id
+  on public.jobs
+  for each row
+  execute function public.jobs_generation_same_workspace();
+
 -- Present live, with EXECUTE revoked from API roles. No event trigger currently
 -- calls this function. Recreating the function does not attach a trigger.
 create or replace function public.rls_auto_enable()
@@ -746,15 +988,7 @@ create policy generations_select_member on public.generations
   using (is_workspace_member(workspace_id));
 
 drop policy if exists generations_insert_member on public.generations;
-create policy generations_insert_member on public.generations
-  for insert to authenticated
-  with check (is_workspace_member(workspace_id) and created_by = (select auth.uid()));
-
 drop policy if exists generations_update_member on public.generations;
-create policy generations_update_member on public.generations
-  for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
 
 drop policy if exists assets_select_member on public.assets;
 create policy assets_select_member on public.assets
@@ -762,9 +996,8 @@ create policy assets_select_member on public.assets
   using (is_workspace_member(workspace_id));
 
 drop policy if exists assets_insert_member on public.assets;
-create policy assets_insert_member on public.assets
-  for insert to authenticated
-  with check (is_workspace_member(workspace_id));
+drop policy if exists assets_update_member on public.assets;
+drop policy if exists assets_delete_member on public.assets;
 
 drop policy if exists characters_select_member on public.characters;
 create policy characters_select_member on public.characters
@@ -793,15 +1026,7 @@ create policy provider_jobs_select_member on public.provider_jobs
   using (is_workspace_member(workspace_id));
 
 drop policy if exists provider_jobs_insert_member on public.provider_jobs;
-create policy provider_jobs_insert_member on public.provider_jobs
-  for insert to authenticated
-  with check (is_workspace_member(workspace_id));
-
 drop policy if exists provider_jobs_update_member on public.provider_jobs;
-create policy provider_jobs_update_member on public.provider_jobs
-  for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
 
 drop policy if exists credit_ledger_select_member on public.credit_ledger;
 create policy credit_ledger_select_member on public.credit_ledger
@@ -809,9 +1034,6 @@ create policy credit_ledger_select_member on public.credit_ledger
   using (is_workspace_member(workspace_id));
 
 drop policy if exists credit_ledger_insert_member on public.credit_ledger;
-create policy credit_ledger_insert_member on public.credit_ledger
-  for insert to authenticated
-  with check (is_workspace_member(workspace_id));
 
 drop policy if exists timelines_select_member on public.timelines;
 create policy timelines_select_member on public.timelines
@@ -861,15 +1083,7 @@ create policy jobs_select_member on public.jobs
   using (workspace_id is not null and is_workspace_member(workspace_id));
 
 drop policy if exists jobs_insert_member on public.jobs;
-create policy jobs_insert_member on public.jobs
-  for insert to authenticated
-  with check (workspace_id is not null and is_workspace_member(workspace_id));
-
 drop policy if exists jobs_update_member on public.jobs;
-create policy jobs_update_member on public.jobs
-  for update to authenticated
-  using (workspace_id is not null and is_workspace_member(workspace_id))
-  with check (workspace_id is not null and is_workspace_member(workspace_id));
 
 -- webhook_events has RLS enabled and no policies. Access is service_role only.
 
@@ -981,24 +1195,30 @@ create policy series_memory_update_member on public.series_memory
 -- still lacks that GRANT; this snapshot does not ALTER production.
 -- series / episodes / episode_scenes / series_characters / series_memory have
 -- no live service_role table grants.
+-- assets, generations, jobs, provider_jobs, and credit_ledger are SELECT-only
+-- for authenticated. Writes go through service_role (and credit RPCs).
 -- ---------------------------------------------------------------------------
 
-grant select, insert on public.assets to authenticated;
+revoke all on public.assets from authenticated;
+grant select on public.assets to authenticated;
 grant select, insert, update, delete on public.assets to service_role;
 
 grant select, insert, update, delete on public.characters to authenticated;
 grant select, insert, update, delete on public.characters to service_role;
 
-grant select, insert on public.credit_ledger to authenticated;
+revoke all on public.credit_ledger from authenticated;
+grant select on public.credit_ledger to authenticated;
 grant select, insert, update, delete on public.credit_ledger to service_role;
 
 grant select, insert, update, delete on public.episode_scenes to authenticated;
 grant select, insert, update, delete on public.episodes to authenticated;
 
-grant select, insert, update on public.generations to authenticated;
+revoke all on public.generations from authenticated;
+grant select on public.generations to authenticated;
 grant select, insert, update, delete on public.generations to service_role;
 
-grant select, insert, update on public.jobs to authenticated;
+revoke all on public.jobs from authenticated;
+grant select on public.jobs to authenticated;
 grant select, insert, update, delete on public.jobs to service_role;
 
 grant select, insert, update on public.notifications to authenticated;
@@ -1013,7 +1233,8 @@ grant select, insert, update, delete on public.profiles to service_role;
 grant select, insert, update on public.projects to authenticated;
 grant select, insert, update, delete on public.projects to service_role;
 
-grant select, insert, update on public.provider_jobs to authenticated;
+revoke all on public.provider_jobs from authenticated;
+grant select on public.provider_jobs to authenticated;
 grant select, insert, update, delete on public.provider_jobs to service_role;
 
 grant select, insert, update, delete on public.series to authenticated;

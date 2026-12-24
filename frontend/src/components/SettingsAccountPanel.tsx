@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { createClient } from "@/lib/supabase/client";
+import { signOutAndClear } from "@/lib/logoutCleanup";
 import type { MeResponse } from "@/lib/types";
 
 export function SettingsAccountPanel({ compact = false }: { compact?: boolean }) {
@@ -18,8 +18,7 @@ export function SettingsAccountPanel({ compact = false }: { compact?: boolean })
   }, []);
 
   async function logout() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await signOutAndClear();
     router.push("/");
     router.refresh();
   }

@@ -50,7 +50,7 @@ import { StudioSearch } from "@/components/StudioSearch";
 import { StudioSettings, type SettingsSection } from "@/components/StudioSettings";
 import { api } from "@/lib/api";
 import { categoryNavLabel, mainCategories } from "@/lib/categories";
-import { createClient } from "@/lib/supabase/client";
+import { signOutAndClear } from "@/lib/logoutCleanup";
 import {
   categoryIcons,
   categoryTones,
@@ -229,8 +229,7 @@ export function ZyliadSidebar({
   );
 
   async function logout() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await signOutAndClear();
     router.push("/");
     router.refresh();
   }

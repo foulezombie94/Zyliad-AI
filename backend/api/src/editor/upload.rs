@@ -1,5 +1,7 @@
 use crate::editor::disk_fallback as editor_disk;
-use crate::editor::validate::{classify_upload, max_bytes_for_kind, mime_for_ext};
+use crate::editor::validate::{
+    classify_upload, editor_write_token, max_bytes_for_kind, mime_for_ext, sanitize_ext,
+};
 use crate::routes::{auth, workspace_for, ApiError};
 use crate::state::AppState;
 use axum::body::Body;
@@ -36,6 +38,7 @@ pub async fn upload_media(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let workspace = workspace_for(&state, &token, user.id).await?;
+    let write_token = editor_write_token(state.supabase.service_token(), &token);
     let mut kind = String::from("media");
     let mut filename = String::from("upload.bin");
     let id = Uuid::new_v4();
@@ -135,7 +138,7 @@ pub async fn upload_media(
         return Err(too_large(max).into());
     }
 
-    let storage_path = format!("{}/{id}.{ext}", workspace.id);
+    let storage_path = editor_disk::upload_object_key(workspace.id, id, ext);
     let upload_result = state
         .editor
         .runtime
@@ -197,7 +200,7 @@ pub async fn upload_media(
     if let Err(err) = state
         .supabase
         .insert::<EditorUploadRow>(
-            &token,
+            write_token,
             "editor_uploads",
             json!({
                 "id": id,
@@ -262,16 +265,13 @@ async fn disk_upload_response(
     let meta = editor_disk::read_upload(&state.config, id)
         .await
         .map_err(|_| AppError::NotFound("Fichier introuvable.".into()))?;
-    if meta.workspace_id != workspace_id || meta.user_id != user_id {
+    if meta.id != id || meta.workspace_id != workspace_id || meta.user_id != user_id {
         return Err(AppError::Forbidden("Fichier inaccessible.".into()).into());
     }
-    let ticket = state
-        .tickets
-        .issue_editor(id, user_id, workspace_id, token.to_string())
-        .await;
+    sanitize_ext(&meta.ext)?;
+    let _ = (state, token);
     Ok(Some(Json(json!({
-        "url": format!("/v1/editor/uploads/{id}/file?ticket={ticket}"),
-        "expires_in": 180,
+        "url": serde_json::Value::Null,
         "file": true
     }))))
 }
@@ -294,17 +294,21 @@ async fn serve_disk_or_storage_upload(
         let meta = editor_disk::read_upload(&state.config, id)
             .await
             .map_err(|_| AppError::NotFound("Fichier introuvable.".into()))?;
-        if meta.workspace_id != workspace_id || meta.user_id != user_id {
+        if meta.id != id || meta.workspace_id != workspace_id || meta.user_id != user_id {
             return Err(AppError::Forbidden("Fichier inaccessible.".into()).into());
         }
-        let path = PathBuf::from(&meta.storage_path);
-        if path.exists() {
-            return crate::http_range_stream::stream_file(&path, &meta.mime, headers).await;
+        let ext = sanitize_ext(&meta.ext)?;
+        let path = editor_disk::upload_file_path(&state.config, workspace_id, id, ext);
+        if let Some(confined) =
+            editor_disk::confined_existing_file(&state.config.storage_dir, &path).await
+        {
+            return crate::http_range_stream::stream_file(&confined, &meta.mime, headers).await;
         }
+        let object_key = editor_disk::upload_object_key(workspace_id, id, ext);
         let url = state
             .editor
             .runtime
-            .signed_url(&state.supabase, token, &meta.storage_path, 60)
+            .signed_url(&state.supabase, token, &object_key, 60)
             .await
             .map_err(AppError::from)?;
         return Ok(Response::builder()
@@ -325,13 +329,15 @@ async fn serve_disk_or_storage_upload(
         .into_iter()
         .next()
         .ok_or_else(|| AppError::NotFound("Fichier introuvable.".into()))?;
-    if upload.workspace_id != workspace_id {
+    if upload.id != id || upload.workspace_id != workspace_id || upload.user_id != user_id {
         return Err(AppError::Forbidden("Fichier inaccessible.".into()).into());
     }
+    let ext = sanitize_ext(&upload.ext)?;
+    let object_key = editor_disk::upload_object_key(workspace_id, id, ext);
     let url = state
         .editor
         .runtime
-        .signed_url(&state.supabase, token, &upload.storage_path, 60)
+        .signed_url(&state.supabase, token, &object_key, 60)
         .await
         .map_err(AppError::from)?;
     Ok(Response::builder()
@@ -359,13 +365,18 @@ pub async fn upload_url(
     {
         Ok(rows) => {
             if let Some(upload) = rows.into_iter().next() {
-                if upload.workspace_id != workspace.id {
+                if upload.id != id
+                    || upload.workspace_id != workspace.id
+                    || upload.user_id != user.id
+                {
                     return Err(AppError::Forbidden("Fichier inaccessible.".into()).into());
                 }
+                let ext = sanitize_ext(&upload.ext)?;
+                let object_key = editor_disk::upload_object_key(workspace.id, id, ext);
                 let url = state
                     .editor
                     .runtime
-                    .signed_url(&state.supabase, &token, &upload.storage_path, 180)
+                    .signed_url(&state.supabase, &token, &object_key, 180)
                     .await
                     .map_err(AppError::from)?;
                 return Ok(Json(json!({ "url": url, "expires_in": 180 })));

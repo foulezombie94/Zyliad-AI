@@ -1,7 +1,6 @@
 use crate::editor::disk_fallback as editor_disk;
-use crate::editor::jobs::{
-    load_owned_job, maybe_run_without_service, reclaim_stale_jobs_for_user, spawn_disk_job,
-};
+use crate::editor::jobs::{load_owned_job, reclaim_stale_jobs_for_user, spawn_disk_job};
+use crate::editor::validate::{editor_write_token, validate_timeline};
 use crate::routes::{auth, workspace_for, ApiError};
 use crate::state::AppState;
 use axum::body::Body;
@@ -27,6 +26,27 @@ pub struct StartExportRequest {
     pub timeline: TimelineExport,
 }
 
+async fn local_export_file(state: &AppState, job_id: Uuid) -> Option<PathBuf> {
+    let local = editor_disk::export_file_path(&state.config, job_id);
+    editor_disk::confined_existing_file(&state.config.storage_dir, &local).await
+}
+
+async fn signed_export_url(
+    state: &AppState,
+    token: &str,
+    job: &EditorJobRow,
+    ttl: u32,
+) -> Result<String, ApiError> {
+    let object_key = editor_disk::export_object_key(job.workspace_id, job.id);
+    state
+        .editor
+        .runtime
+        .signed_url(&state.supabase, token, &object_key, ttl)
+        .await
+        .map_err(AppError::from)
+        .map_err(Into::into)
+}
+
 pub async fn start_export(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -34,6 +54,7 @@ pub async fn start_export(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let workspace = workspace_for(&state, &token, user.id).await?;
+    let write_token = editor_write_token(state.supabase.service_token(), &token);
     reclaim_stale_jobs_for_user(&state, &token, user.id).await;
     if body
         .timeline
@@ -43,6 +64,7 @@ pub async fn start_export(
     {
         return Err(AppError::BadRequest("Ajoute au moins un plan.".into()).into());
     }
+    validate_timeline(&body.timeline)?;
     if let Some(generation_id) = body.generation_id {
         let generations: Vec<zyliad_core::models::Generation> = state
             .supabase
@@ -80,7 +102,7 @@ pub async fn start_export(
     let insert = state
         .supabase
         .insert::<EditorJobRow>(
-            &token,
+            write_token,
             "editor_export_jobs",
             json!({
                 "id": job_id,
@@ -97,12 +119,9 @@ pub async fn start_export(
         .await;
 
     match insert {
-        Ok(_) => {
-            maybe_run_without_service(state.clone(), token, user.id, job_id).await;
-            Ok(Json(
-                json!({ "job_id": job_id, "status": "queued", "duplicate": false }),
-            ))
-        }
+        Ok(_) => Ok(Json(
+            json!({ "job_id": job_id, "status": "queued", "duplicate": false }),
+        )),
         Err(err) if editor_disk::missing_schema(&err.to_string()) => {
             let jobs = editor_disk::list_jobs(&state.config)
                 .await
@@ -186,8 +205,7 @@ pub async fn export_status(
     reclaim_stale_jobs_for_user(&state, &token, user.id).await;
     let mut job = load_owned_job(&state, &token, user.id, id).await?;
     if job.status == "queued" {
-        let disk_job = editor_disk::job_path(&state.config, job.id).exists()
-            && state.supabase.service_token().is_none();
+        let disk_job = editor_disk::job_path(&state.config, job.id).exists();
         if disk_job {
             let should_spawn = {
                 let running = state.editor.local_running.lock().await;
@@ -196,8 +214,6 @@ pub async fn export_status(
             if should_spawn {
                 spawn_disk_job(state.clone(), token.clone(), job.clone()).await;
             }
-        } else {
-            maybe_run_without_service(state.clone(), token.clone(), user.id, job.id).await;
         }
         if let Ok(updated) = load_owned_job(&state, &token, user.id, id).await {
             job = updated;
@@ -220,7 +236,11 @@ pub async fn cancel_export(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
+    let workspace = workspace_for(&state, &token, user.id).await?;
     let job = load_owned_job(&state, &token, user.id, id).await?;
+    if job.workspace_id != workspace.id {
+        return Err(AppError::Forbidden("Export inaccessible.".into()).into());
+    }
     if matches!(job.status.as_str(), "completed" | "failed" | "cancelled") {
         return Ok(Json(json!({ "ok": true, "status": job.status })));
     }
@@ -231,12 +251,13 @@ pub async fn cancel_export(
     } else {
         "cancel_requested"
     };
+    let write_token = editor_write_token(state.supabase.service_token(), &token);
     if let Err(err) = state
         .supabase
         .update::<EditorJobRow>(
-            &token,
+            write_token,
             "editor_export_jobs",
-            &eq("id", id),
+            &format!("{}&{}", eq("id", id), eq("user_id", user.id)),
             json!({
                 "status": next,
                 "updated_at": chrono::Utc::now()
@@ -290,25 +311,20 @@ pub async fn export_url(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
+    let workspace = workspace_for(&state, &token, user.id).await?;
     let job = load_owned_job(&state, &token, user.id, id).await?;
+    if job.workspace_id != workspace.id {
+        return Err(AppError::Forbidden("Export inaccessible.".into()).into());
+    }
     if job.status != "completed" {
         return Err(AppError::BadRequest("Export pas encore prêt.".into()).into());
     }
-    let path = job
-        .output_path
-        .clone()
-        .ok_or_else(|| AppError::NotFound("Fichier export introuvable.".into()))?;
-    if PathBuf::from(&path).exists() {
+    if local_export_file(&state, job.id).await.is_some() {
         return Ok(Json(
             json!({ "url": serde_json::Value::Null, "file": true }),
         ));
     }
-    let url = state
-        .editor
-        .runtime
-        .signed_url(&state.supabase, &token, &path, 180)
-        .await
-        .map_err(AppError::from)?;
+    let url = signed_export_url(&state, &token, &job, 180).await?;
     Ok(Json(json!({ "url": url, "expires_in": 180 })))
 }
 
@@ -318,27 +334,18 @@ pub async fn export_file(
     Path(id): Path<Uuid>,
 ) -> Result<Response, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
+    let workspace = workspace_for(&state, &token, user.id).await?;
     let job = load_owned_job(&state, &token, user.id, id).await?;
+    if job.workspace_id != workspace.id {
+        return Err(AppError::Forbidden("Export inaccessible.".into()).into());
+    }
     if job.status != "completed" {
         return Err(AppError::BadRequest("Export pas encore prêt.".into()).into());
     }
-    let path = job
-        .output_path
-        .ok_or_else(|| AppError::NotFound("Fichier export introuvable.".into()))?;
-    if PathBuf::from(&path).exists() {
-        return crate::http_range_stream::stream_file(
-            PathBuf::from(&path).as_path(),
-            "video/mp4",
-            &headers,
-        )
-        .await;
+    if let Some(path) = local_export_file(&state, job.id).await {
+        return crate::http_range_stream::stream_file(path.as_path(), "video/mp4", &headers).await;
     }
-    let url = state
-        .editor
-        .runtime
-        .signed_url(&state.supabase, &token, &path, 60)
-        .await
-        .map_err(AppError::from)?;
+    let url = signed_export_url(&state, &token, &job, 60).await?;
     Ok(Response::builder()
         .status(StatusCode::TEMPORARY_REDIRECT)
         .header(header::LOCATION, url)

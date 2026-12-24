@@ -1,6 +1,10 @@
 use std::path::PathBuf;
 use uuid::Uuid;
 
+pub const ALLOWED_MEDIA_EXTS: &[&str] = &[
+    "jpg", "png", "webp", "wav", "ogg", "mp3", "aac", "m4a", "mp4", "webm",
+];
+
 pub fn sniff_media(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     if bytes.len() >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF {
         return Some(("image", "jpg"));
@@ -36,6 +40,14 @@ pub fn sniff_media(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
         return Some(("video", "webm"));
     }
     None
+}
+
+pub fn allowed_media_ext(ext: &str) -> Option<&'static str> {
+    let lowered = ext.trim().trim_start_matches('.').to_ascii_lowercase();
+    ALLOWED_MEDIA_EXTS
+        .iter()
+        .copied()
+        .find(|allowed| *allowed == lowered)
 }
 
 pub fn temp_upload_path(id: Uuid) -> PathBuf {

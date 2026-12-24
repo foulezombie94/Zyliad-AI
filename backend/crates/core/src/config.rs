@@ -33,16 +33,15 @@ impl Config {
         dotenvy::dotenv().ok();
 
         Ok(Self {
-            supabase_url: env::var("SUPABASE_URL")
-                .or_else(|_| env::var("NEXT_PUBLIC_SUPABASE_URL"))
-                .unwrap_or_else(|_| "https://ouyimrbzcwsarlmsxlpk.supabase.co".into()),
-            supabase_publishable_key: env::var("SUPABASE_PUBLISHABLE_KEY")
-                .or_else(|_| env::var("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"))
-                .unwrap_or_else(|_| "sb_publishable_it9vDMt-M8ZBZiY2TxST4g_jVsCJpM2".into()),
+            supabase_url: required_env(&["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"])?,
+            supabase_publishable_key: required_env(&[
+                "SUPABASE_PUBLISHABLE_KEY",
+                "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+            ])?,
             supabase_secret_key: env::var("SUPABASE_SECRET_KEY")
                 .ok()
                 .filter(|v| !v.is_empty()),
-            api_bind: env::var("API_BIND").unwrap_or_else(|_| "0.0.0.0:8080".into()),
+            api_bind: env::var("API_BIND").unwrap_or_else(|_| "127.0.0.1:8080".into()),
             storage_dir: PathBuf::from(
                 env::var("STORAGE_DIR").unwrap_or_else(|_| "./storage".into()),
             ),
@@ -62,4 +61,16 @@ impl Config {
             r2_bucket: env::var("R2_BUCKET").ok().filter(|v| !v.is_empty()),
         })
     }
+}
+
+fn required_env(keys: &[&str]) -> anyhow::Result<String> {
+    for key in keys {
+        if let Ok(value) = env::var(key) {
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                return Ok(trimmed.to_string());
+            }
+        }
+    }
+    anyhow::bail!("{} is required", keys[0])
 }

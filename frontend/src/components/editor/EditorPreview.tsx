@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { sanitizeSubtitleStyle } from "@/lib/editor/document";
 import { ratioClass } from "@/lib/editor/preview";
 import { findAsset, formatTimecode } from "@/lib/editor/timeline";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ export function EditorPreview({ editor }: { editor: EditorController }) {
     deleteSelected, seekFromClientX, onClipPointerDown, onClipPointerMove, onClipPointerUp,
     startExport, cancelExport, retryExport, selectedAsset, exporting, previewStyle, timelineWidth,
   } = editor;
+  const subtitleStyle = subtitle ? sanitizeSubtitleStyle(subtitle.style) : null;
   return (
     <>
         <section className={cn("min-h-0 flex-col bg-[#eef1f4]", mobilePane === "preview" ? "flex" : "hidden lg:flex")}>
@@ -32,20 +34,20 @@ export function EditorPreview({ editor }: { editor: EditorController }) {
                 </div>
               )}
               {visual?.track.kind === "video" ? <div className="pointer-events-none absolute inset-0" style={previewStyle} /> : null}
-              {subtitle && !doc.tracks.find((track) => track.kind === "subtitle")?.hidden ? (
+              {subtitle && subtitleStyle && !doc.tracks.find((track) => track.kind === "subtitle")?.hidden ? (
                 <p
                   className={cn(
                     "absolute inset-x-4 text-center font-medium",
-                    subtitle.style.position === "top" && "top-4",
-                    subtitle.style.position === "center" && "top-1/2 -translate-y-1/2",
-                    subtitle.style.position === "bottom" && "bottom-4",
+                    subtitleStyle.position === "top" && "top-4",
+                    subtitleStyle.position === "center" && "top-1/2 -translate-y-1/2",
+                    subtitleStyle.position === "bottom" && "bottom-4",
                   )}
                   style={{
-                    fontFamily: subtitle.style.font,
-                    fontSize: subtitle.style.size,
-                    color: subtitle.style.color,
-                    textShadow: `0 0 2px ${subtitle.style.outline}, 0 1px 2px ${subtitle.style.outline}`,
-                    background: subtitle.style.background || "transparent",
+                    fontFamily: subtitleStyle.font,
+                    fontSize: subtitleStyle.size,
+                    color: subtitleStyle.color,
+                    textShadow: `0 0 2px ${subtitleStyle.outline}, 0 1px 2px ${subtitleStyle.outline}`,
+                    background: subtitleStyle.background || "transparent",
                   }}
                 >
                   {subtitle.text}

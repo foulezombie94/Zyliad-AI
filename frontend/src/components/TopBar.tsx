@@ -15,7 +15,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { createClient } from "@/lib/supabase/client";
+import { signOutAndClear } from "@/lib/logoutCleanup";
 import { categoryNavLabel, mainCategories } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 
@@ -33,8 +33,7 @@ export function TopBar({
   const [menuOpen, setMenuOpen] = useState(false);
 
   async function logout() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await signOutAndClear();
     router.push("/");
     router.refresh();
   }

@@ -32,14 +32,15 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  let user: unknown;
+  let claims: { is_anonymous?: boolean } | undefined;
   try {
     const { data } = await supabase.auth.getClaims();
-    user = data?.claims;
+    claims = data?.claims as { is_anonymous?: boolean } | undefined;
   } catch {
     // Dummy CI credentials or a transient auth outage must not take down public pages.
-    user = undefined;
+    claims = undefined;
   }
+  const authenticated = Boolean(claims) && claims?.is_anonymous !== true;
   const path = request.nextUrl.pathname;
   const isPublic =
     path === "/" ||
@@ -47,13 +48,13 @@ export async function updateSession(request: NextRequest) {
     path.startsWith("/signup") ||
     path.startsWith("/auth");
 
-  if (!user && !isPublic) {
+  if (!authenticated && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
-  if (user && (path === "/login" || path === "/signup")) {
+  if (authenticated && (path === "/login" || path === "/signup")) {
     const url = request.nextUrl.clone();
     url.pathname = "/studio";
     return NextResponse.redirect(url);

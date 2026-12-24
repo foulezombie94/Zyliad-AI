@@ -21,6 +21,8 @@ use crate::storage::LocalStorage;
 use crate::timeline::timeline_from_storyboard;
 
 const TOTAL_STEPS: i32 = 12;
+const MAX_STORYBOARD_SHOTS: usize = 40;
+const MAX_SHOT_DURATION_SECONDS: i32 = 60;
 
 pub async fn run_generation(
     config: &Config,
@@ -60,6 +62,8 @@ pub async fn run_generation(
         providers.llm.as_ref(),
     )
     .await?;
+
+    validate_storyboard(&package.storyboard)?;
 
     record_provider_job(
         supabase,
@@ -114,6 +118,8 @@ pub async fn run_generation(
         .await
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
+    validate_storyboard(&package.storyboard)?;
+
     persist_characters(supabase, token, &generation, &package.characters).await;
 
     update(
@@ -147,8 +153,8 @@ pub async fn run_generation(
         )
         .await?;
 
-        clips.push(storage.path_for(&shot_key(&generation, &shot.id, "mp4")));
-        voices.push(storage.path_for(&voice_key(&generation, &shot.id)));
+        clips.push(storage.try_path_for(&shot_key(&generation, &shot.id, "mp4")?)?);
+        voices.push(storage.try_path_for(&voice_key(&generation, &shot.id)?)?);
         update(
             supabase,
             token,
@@ -204,6 +210,10 @@ pub async fn regenerate_shot(
             .clone()
             .ok_or_else(|| anyhow::anyhow!("storyboard missing"))?,
     )?;
+    validate_storyboard(&board)?;
+    if !is_safe_shot_id(shot_id) {
+        anyhow::bail!("identifiant de plan invalide");
+    }
     let shot = board
         .shots
         .iter()
@@ -254,11 +264,12 @@ pub async fn reassemble(
             .clone()
             .ok_or_else(|| anyhow::anyhow!("storyboard missing"))?,
     )?;
+    validate_storyboard(&board)?;
     let mut clips = Vec::new();
     let mut voices = Vec::new();
     for shot in &board.shots {
-        clips.push(storage.path_for(&shot_key(&generation, &shot.id, "mp4")));
-        voices.push(storage.path_for(&voice_key(&generation, &shot.id)));
+        clips.push(storage.try_path_for(&shot_key(&generation, &shot.id, "mp4")?)?);
+        voices.push(storage.try_path_for(&voice_key(&generation, &shot.id)?)?);
     }
     assemble_export(
         config,
@@ -288,8 +299,8 @@ async fn produce_shot(
     width: i32,
     height: i32,
 ) -> anyhow::Result<()> {
-    let clip_key = shot_key(generation, &shot.id, "mp4");
-    let voice_key = voice_key(generation, &shot.id);
+    let clip_key = shot_key(generation, &shot.id, "mp4")?;
+    let voice_key = voice_key(generation, &shot.id)?;
     let clip_path = storage.ensure_parent(&clip_key)?;
     let voice_path = storage.ensure_parent(&voice_key)?;
 
@@ -495,11 +506,7 @@ async fn assemble_export(
     );
     let export_path = storage.ensure_parent(&export_key)?;
     let settings = generation_settings(generation);
-    let music_path = settings
-        .music_path
-        .as_deref()
-        .map(|key| storage.path_for(key))
-        .filter(|path| path.exists());
+    let music_path = confined_music_path(storage, generation, settings.music_path.as_deref())?;
     retry_once(|| {
         concat_and_mix(
             &config.ffmpeg_path,
@@ -867,11 +874,14 @@ async fn update(
     Ok(())
 }
 
-fn shot_key(generation: &Generation, shot_id: &str, ext: &str) -> String {
-    format!(
+fn shot_key(generation: &Generation, shot_id: &str, ext: &str) -> anyhow::Result<String> {
+    if !is_safe_shot_id(shot_id) {
+        anyhow::bail!("identifiant de plan invalide");
+    }
+    Ok(format!(
         "{}/{}/shots/{}.{}",
         generation.workspace_id, generation.id, shot_id, ext
-    )
+    ))
 }
 
 struct GenerationSettings {
@@ -927,11 +937,62 @@ fn merge_generation_settings(plan: &mut serde_json::Value, existing: Option<&ser
     }
 }
 
-fn voice_key(generation: &Generation, shot_id: &str) -> String {
-    format!(
+fn voice_key(generation: &Generation, shot_id: &str) -> anyhow::Result<String> {
+    if !is_safe_shot_id(shot_id) {
+        anyhow::bail!("identifiant de plan invalide");
+    }
+    Ok(format!(
         "{}/{}/audio/{}.wav",
         generation.workspace_id, generation.id, shot_id
-    )
+    ))
+}
+
+fn is_safe_shot_id(shot_id: &str) -> bool {
+    if Uuid::parse_str(shot_id).is_ok() {
+        return true;
+    }
+    let Some(rest) = shot_id.strip_prefix("shot_") else {
+        return false;
+    };
+    !rest.is_empty() && rest.chars().all(|ch| ch.is_ascii_digit())
+}
+
+fn validate_storyboard(board: &Storyboard) -> anyhow::Result<()> {
+    if board.shots.is_empty() {
+        anyhow::bail!("storyboard vide");
+    }
+    if board.shots.len() > MAX_STORYBOARD_SHOTS {
+        anyhow::bail!("storyboard trop volumineux");
+    }
+    for shot in &board.shots {
+        if !is_safe_shot_id(&shot.id) {
+            anyhow::bail!("identifiant de plan invalide");
+        }
+        if shot.duration_seconds <= 0 || shot.duration_seconds > MAX_SHOT_DURATION_SECONDS {
+            anyhow::bail!("durée de plan invalide");
+        }
+    }
+    Ok(())
+}
+
+fn confined_music_path(
+    storage: &LocalStorage,
+    generation: &Generation,
+    music_path: Option<&str>,
+) -> anyhow::Result<Option<std::path::PathBuf>> {
+    let Some(key) = music_path.filter(|value| !value.trim().is_empty()) else {
+        return Ok(None);
+    };
+    let prefix = format!("{}/{}/", generation.workspace_id, generation.id);
+    if !key.starts_with(&prefix) {
+        anyhow::bail!("chemin musique hors génération");
+    }
+    let path = storage.try_path_for(key)?;
+    if path.exists() {
+        Ok(Some(path))
+    } else {
+        Ok(None)
+    }
 }
 
 #[allow(dead_code)]

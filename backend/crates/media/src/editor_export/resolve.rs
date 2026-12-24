@@ -1,12 +1,27 @@
 use super::models::{EditorJobRow, EditorUploadRow, StagedSource};
+use super::sniff::{allowed_media_ext, sniff_media};
 use super::storage::EditorRuntime;
 use crate::edit::{ResolvedAsset, TimelineExport};
 use crate::storage::LocalStorage;
+use serde::Deserialize;
 use std::path::{Path, PathBuf};
+use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 use zyliad_core::config::Config;
 use zyliad_core::models::{Asset, Generation};
 use zyliad_core::supabase::{eq, select_all, Supabase};
+
+#[derive(Debug, Deserialize)]
+struct DiskUploadMeta {
+    id: Uuid,
+    workspace_id: Uuid,
+    #[serde(default)]
+    kind: String,
+    #[serde(default)]
+    ext: String,
+    #[serde(default)]
+    storage_path: String,
+}
 
 pub(crate) async fn resolve_job_assets(
     config: &Config,
@@ -43,53 +58,40 @@ pub(crate) async fn resolve_job_assets(
                     if upload.workspace_id != job.workspace_id {
                         anyhow::bail!("Upload hors workspace.");
                     }
-                    let dest = dest_dir.join(format!("{id}.{}", upload.ext));
-                    runtime
-                        .download_to(supabase, token, &upload.storage_path, &dest)
-                        .await?;
-                    resolved.push(ResolvedAsset {
-                        id: asset.id.clone(),
-                        kind: upload.kind,
-                        path: dest,
-                    });
-                }
-                Err(_) => {
-                    let meta_path = config
-                        .storage_dir
-                        .join("editor-state")
-                        .join("uploads")
-                        .join(format!("{id}.json"));
-                    let raw = tokio::fs::read(&meta_path).await?;
-                    let meta: serde_json::Value = serde_json::from_slice(&raw)?;
-                    let ext = meta.get("ext").and_then(|v| v.as_str()).unwrap_or("bin");
-                    let kind = meta
-                        .get("kind")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("video")
-                        .to_string();
-                    let storage_path = meta
-                        .get("storage_path")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or_default();
-                    let source = PathBuf::from(storage_path);
+                    let ext = allowed_media_ext(&upload.ext)
+                        .ok_or_else(|| anyhow::anyhow!("Extension d'upload refusée."))?;
+                    let object_key = format!("{}/{id}.{ext}", job.workspace_id);
                     let dest = dest_dir.join(format!("{id}.{ext}"));
-                    if source.exists() {
-                        tokio::fs::copy(&source, &dest).await?;
-                    } else {
-                        anyhow::bail!("Upload {upload_id} introuvable.");
-                    }
+                    runtime
+                        .download_to(supabase, token, &object_key, &dest)
+                        .await?;
+                    let kind = verify_sniffed_media(&dest, ext).await?;
                     resolved.push(ResolvedAsset {
                         id: asset.id.clone(),
                         kind,
                         path: dest,
                     });
                 }
+                Err(_) => {
+                    let resolved_upload = resolve_disk_upload(&local, job, id, &dest_dir).await?;
+                    resolved.push(ResolvedAsset {
+                        id: asset.id.clone(),
+                        kind: resolved_upload.0,
+                        path: resolved_upload.1,
+                    });
+                }
             }
             continue;
         }
         if let Some(asset_id) = asset.asset_id.as_deref() {
+            let asset_uuid = Uuid::parse_str(asset_id)?;
             if let Some(staged_item) = staged.iter().find(|item| item.asset_id == asset_id) {
-                let dest = work_root.join(format!("source-{asset_id}"));
+                let staged_uuid = Uuid::parse_str(&staged_item.asset_id)?;
+                if staged_uuid != asset_uuid {
+                    anyhow::bail!("Asset stagé incohérent.");
+                }
+                ensure_workspace_object_key(job.workspace_id, &staged_item.storage_path)?;
+                let dest = work_root.join(format!("source-{asset_uuid}"));
                 runtime
                     .download_to(supabase, token, &staged_item.storage_path, &dest)
                     .await?;
@@ -104,7 +106,7 @@ pub(crate) async fn resolve_job_assets(
                 .select(
                     token,
                     "assets",
-                    &format!("{}&{}", select_all(), eq("id", asset_id)),
+                    &format!("{}&{}", select_all(), eq("id", asset_uuid)),
                 )
                 .await
                 .map_err(|err| anyhow::anyhow!(err.to_string()))?;
@@ -115,7 +117,8 @@ pub(crate) async fn resolve_job_assets(
             if found.workspace_id != job.workspace_id {
                 anyhow::bail!("Asset hors workspace.");
             }
-            let local_path = local.path_for(&found.storage_key);
+            let local_path =
+                confined_workspace_asset(&local, job.workspace_id, &found.storage_key)?;
             if local_path.exists() {
                 resolved.push(ResolvedAsset {
                     id: asset.id.clone(),
@@ -148,11 +151,12 @@ pub async fn stage_generation_assets(
         let Some(asset_id) = asset.asset_id.as_deref() else {
             continue;
         };
+        let asset_uuid = Uuid::parse_str(asset_id)?;
         let rows: Vec<Asset> = supabase
             .select(
                 token,
                 "assets",
-                &format!("{}&{}", select_all(), eq("id", asset_id)),
+                &format!("{}&{}", select_all(), eq("id", asset_uuid)),
             )
             .await
             .map_err(|err| anyhow::anyhow!(err.to_string()))?;
@@ -162,11 +166,11 @@ pub async fn stage_generation_assets(
         if found.workspace_id != workspace_id {
             anyhow::bail!("Asset hors workspace.");
         }
-        let path = local.path_for(&found.storage_key);
+        let path = confined_workspace_asset(&local, workspace_id, &found.storage_key)?;
         if !path.exists() {
             continue;
         }
-        let storage_path = format!("{workspace_id}/sources/{asset_id}");
+        let storage_path = format!("{workspace_id}/sources/{asset_uuid}");
         let mime = found
             .mime_type
             .clone()
@@ -182,7 +186,7 @@ pub async fn stage_generation_assets(
             continue;
         }
         staged.push(StagedSource {
-            asset_id: asset_id.to_string(),
+            asset_id: asset_uuid.to_string(),
             storage_path,
             kind: found.kind,
         });
@@ -212,4 +216,116 @@ pub(crate) async fn load_owned_generation(
         anyhow::bail!("Génération hors workspace.");
     }
     Ok(generation)
+}
+
+async fn resolve_disk_upload(
+    local: &LocalStorage,
+    job: &EditorJobRow,
+    id: Uuid,
+    dest_dir: &Path,
+) -> anyhow::Result<(String, PathBuf)> {
+    let meta_path = local
+        .root()
+        .join("editor-state")
+        .join("uploads")
+        .join(format!("{id}.json"));
+    let meta_path = local.confine_path(&meta_path)?;
+    let raw = tokio::fs::read(&meta_path).await?;
+    let meta: DiskUploadMeta = serde_json::from_slice(&raw)?;
+    if meta.id != id {
+        anyhow::bail!("Métadonnées d'upload incohérentes.");
+    }
+    if meta.workspace_id != job.workspace_id {
+        anyhow::bail!("Upload hors workspace.");
+    }
+    let ext = allowed_media_ext(&meta.ext)
+        .ok_or_else(|| anyhow::anyhow!("Extension d'upload refusée."))?;
+    let source = confined_disk_upload_source(local, job.workspace_id, id, ext, &meta)?;
+    if !source.exists() {
+        anyhow::bail!("Upload {id} introuvable.");
+    }
+    let dest = dest_dir.join(format!("{id}.{ext}"));
+    tokio::fs::copy(&source, &dest).await?;
+    let kind = verify_sniffed_media(&dest, ext).await?;
+    Ok((
+        if meta.kind.is_empty() {
+            kind
+        } else {
+            meta.kind
+        },
+        dest,
+    ))
+}
+
+fn confined_disk_upload_source(
+    local: &LocalStorage,
+    workspace_id: Uuid,
+    id: Uuid,
+    ext: &str,
+    meta: &DiskUploadMeta,
+) -> anyhow::Result<PathBuf> {
+    let expected = local
+        .root()
+        .join("editor-state")
+        .join("files")
+        .join(workspace_id.to_string())
+        .join(format!("{id}.{ext}"));
+    if let Ok(confined) = local.confine_path(&expected) {
+        if confined.exists() {
+            return Ok(confined);
+        }
+    }
+    if meta.storage_path.is_empty() {
+        anyhow::bail!("Chemin d'upload disque manquant.");
+    }
+    let candidate = PathBuf::from(&meta.storage_path);
+    let confined = local.confine_path(&candidate)?;
+    let editor_state = local.confine_path(&local.root().join("editor-state"))?;
+    let editor_state = editor_state.canonicalize().unwrap_or(editor_state);
+    let confined_cmp = confined.canonicalize().unwrap_or_else(|_| confined.clone());
+    if confined_cmp != editor_state && !confined_cmp.starts_with(&editor_state) {
+        anyhow::bail!("Fichier d'upload hors stockage éditeur.");
+    }
+    Ok(confined)
+}
+
+fn confined_workspace_asset(
+    local: &LocalStorage,
+    workspace_id: Uuid,
+    storage_key: &str,
+) -> anyhow::Result<PathBuf> {
+    let prefix = format!("{workspace_id}/");
+    if !storage_key.starts_with(&prefix) {
+        anyhow::bail!("Clé média hors workspace.");
+    }
+    local.try_path_for(storage_key)
+}
+
+fn ensure_workspace_object_key(workspace_id: Uuid, storage_path: &str) -> anyhow::Result<()> {
+    let prefix = format!("{workspace_id}/");
+    if !storage_path.starts_with(&prefix) {
+        anyhow::bail!("Source stagée hors workspace.");
+    }
+    if storage_path.contains('\0')
+        || storage_path.contains("..")
+        || storage_path.contains('\\')
+        || Path::new(storage_path).is_absolute()
+    {
+        anyhow::bail!("Chemin de source stagée invalide.");
+    }
+    Ok(())
+}
+
+async fn verify_sniffed_media(path: &Path, expected_ext: &str) -> anyhow::Result<String> {
+    let mut file = tokio::fs::File::open(path).await?;
+    let mut header = vec![0u8; 32];
+    let read = file.read(&mut header).await?;
+    header.truncate(read);
+    let Some((kind, ext)) = sniff_media(&header) else {
+        anyhow::bail!("Le contenu du média n'est pas reconnu.");
+    };
+    if ext != expected_ext {
+        anyhow::bail!("L'extension du média ne correspond pas au contenu.");
+    }
+    Ok(kind.to_string())
 }

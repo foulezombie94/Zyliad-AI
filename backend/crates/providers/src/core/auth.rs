@@ -2,6 +2,7 @@
 pub enum AuthMode {
     Bearer(String),
     Header { name: String, value: String },
+    #[allow(dead_code)]
     Query { name: String, value: String },
 }
 

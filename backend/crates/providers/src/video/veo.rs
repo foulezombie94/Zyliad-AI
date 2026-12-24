@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use serde_json::json;
 
+use super::ids::is_veo_operation_name;
 use super::{VideoJob, VideoProvider, VideoRequest, VideoStatus};
 use crate::core::auth::AuthMode;
 use crate::core::errors::ProviderError;
@@ -15,8 +16,8 @@ impl VeoVideo {
         Self {
             client: HttpClient::new(
                 "https://generativelanguage.googleapis.com/v1beta",
-                AuthMode::Query {
-                    name: "key".into(),
+                AuthMode::Header {
+                    name: "x-goog-api-key".into(),
                     value: api_key,
                 },
             ),
@@ -38,12 +39,18 @@ impl VideoProvider for VeoVideo {
         let job_id = value["name"]
             .as_str()
             .ok_or_else(|| ProviderError::Response("missing veo operation".into()))?;
+        if !is_veo_operation_name(job_id) {
+            return Err(ProviderError::response("invalid veo operation name"));
+        }
         Ok(VideoJob {
             job_id: job_id.to_string(),
         })
     }
 
     async fn get_status(&self, job_id: &str) -> Result<VideoStatus, ProviderError> {
+        if !is_veo_operation_name(job_id) {
+            return Err(ProviderError::response("invalid veo operation name"));
+        }
         let value: serde_json::Value = self.client.get_json(&format!("/{job_id}")).await?;
         Ok(VideoStatus {
             status: if value["done"].as_bool() == Some(true) {

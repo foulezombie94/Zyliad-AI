@@ -137,11 +137,7 @@ pub async fn concat_and_mix(
     let list_path = output.with_extension("txt");
     let mut list = String::new();
     for clip in clips {
-        let absolute = std::fs::canonicalize(clip).unwrap_or_else(|_| clip.clone());
-        list.push_str(&format!(
-            "file '{}'\n",
-            absolute.to_string_lossy().replace('\\', "/")
-        ));
+        list.push_str(&concat_list_entry(clip)?);
     }
     tokio::fs::write(&list_path, list).await?;
 
@@ -269,11 +265,7 @@ async fn concat_wavs(
     let list_path = output.with_extension("wav.txt");
     let mut list = String::new();
     for voice in voices {
-        let absolute = std::fs::canonicalize(voice).unwrap_or_else(|_| voice.clone());
-        list.push_str(&format!(
-            "file '{}'\n",
-            absolute.to_string_lossy().replace('\\', "/")
-        ));
+        list.push_str(&concat_list_entry(voice)?);
     }
     tokio::fs::write(&list_path, list).await?;
     run_ffmpeg(
@@ -352,12 +344,26 @@ pub fn wrap_lines(input: &str, width: usize) -> Vec<String> {
     lines
 }
 
+fn concat_list_entry(path: &Path) -> anyhow::Result<String> {
+    let absolute = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let text = absolute.to_string_lossy().replace('\\', "/");
+    if text.contains(['\'', '"', '\n', '\r']) {
+        anyhow::bail!("Chemin concat invalide.");
+    }
+    Ok(format!("file '{text}'\n"))
+}
+
 pub fn escape_drawtext(input: &str) -> String {
     input
         .chars()
+        .filter(|ch| {
+            !matches!(
+                ch,
+                '\n' | '\r' | ',' | ';' | '[' | ']' | '\'' | '"' | '=' | '%'
+            )
+        })
         .take(140)
         .collect::<String>()
         .replace('\\', "\\\\")
         .replace(':', "\\:")
-        .replace(['\'', '%'], "")
 }

@@ -69,6 +69,17 @@ pub async fn build_package_with_theme(
     let (prompt, series_context) = split_series_context(prompt);
     let (prompt, detected) = split_theme_prompt(&prompt);
     let prompt = validate_prompt(&prompt).map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    let series_context = match series_context {
+        Some(context) => {
+            let context = context.trim();
+            if context.is_empty() {
+                None
+            } else {
+                Some(validate_prompt(context).map_err(|e| anyhow::anyhow!(e.to_string()))?)
+            }
+        }
+        None => None,
+    };
     let theme = theme.or(detected);
     let brief = direct_with_theme(&prompt, format, duration_seconds, theme);
     let visual = direct_visuals(&brief);

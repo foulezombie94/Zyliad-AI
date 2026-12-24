@@ -1,5 +1,5 @@
 use crate::editor::disk_fallback as editor_disk;
-use crate::editor::validate::sanitize_key;
+use crate::editor::validate::{sanitize_key, validate_document};
 use crate::routes::{auth, workspace_for, ApiError};
 use crate::state::AppState;
 use axum::extract::{Path, State};
@@ -24,7 +24,13 @@ pub async fn save_document(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let workspace = workspace_for(&state, &token, user.id).await?;
+    let write_token = state
+        .supabase
+        .service_token()
+        .filter(|value| !value.is_empty())
+        .unwrap_or(token.as_str());
     let key = sanitize_key(&body.key)?;
+    validate_document(&body.document)?;
     let existing = match state
         .supabase
         .select::<serde_json::Value>(
@@ -55,7 +61,7 @@ pub async fn save_document(
         state
             .supabase
             .insert::<serde_json::Value>(
-                &token,
+                write_token,
                 "editor_docs",
                 json!({
                     "workspace_id": workspace.id,
@@ -69,7 +75,7 @@ pub async fn save_document(
         state
             .supabase
             .update::<serde_json::Value>(
-                &token,
+                write_token,
                 "editor_docs",
                 &format!("{}&{}", eq("workspace_id", workspace.id), eq("key", &key)),
                 json!({

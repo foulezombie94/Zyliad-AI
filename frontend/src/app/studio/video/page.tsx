@@ -61,6 +61,7 @@ import { api } from "@/lib/api";
 import { apiWhenReady } from "@/lib/apiWhenReady";
 import { fileToBase64 } from "@/lib/file";
 import { clearCustomMusic, saveCustomMusic } from "@/lib/musicStore";
+import { clearVideoPhoto, writeVideoPhotoRaw } from "@/lib/videoPhoto";
 import {
   DEFAULT_PIPELINE,
   PIPELINE_MODELS,
@@ -96,7 +97,6 @@ const ASPECT_TO_FORMAT: Record<AspectId, "horizontal" | "vertical" | "square"> =
   "1:1": "square",
 };
 
-const VIDEO_PHOTO_KEY = "zyliad-video-reference-photo";
 const MAX_MUSIC_BYTES = 15 * 1024 * 1024;
 const MAX_MUSIC_SECONDS = 10 * 60;
 const MUSIC_EXTENSIONS = [".mp3", ".wav", ".m4a", ".aac", ".ogg"];
@@ -398,13 +398,12 @@ export default function VideoGenerationPage() {
     try {
       if (isSimpleVideo && photoFile) {
         const image = await fileToBase64(photoFile);
-        sessionStorage.setItem(
-          VIDEO_PHOTO_KEY,
+        await writeVideoPhotoRaw(
           JSON.stringify({ base64: image.base64, mime: image.mime, name: photoFile.name }),
         );
         params.set("photo", "1");
       } else {
-        sessionStorage.removeItem(VIDEO_PHOTO_KEY);
+        await clearVideoPhoto();
       }
       if (!isSimpleVideo && musicFile) {
         await saveCustomMusic(musicFile);

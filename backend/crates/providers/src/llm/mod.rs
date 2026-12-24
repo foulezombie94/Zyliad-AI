@@ -72,8 +72,8 @@ impl GeminiLlm {
         Self {
             client: HttpClient::new(
                 "https://generativelanguage.googleapis.com/v1beta",
-                AuthMode::Query {
-                    name: "key".into(),
+                AuthMode::Header {
+                    name: "x-goog-api-key".into(),
                     value: api_key,
                 },
             ),

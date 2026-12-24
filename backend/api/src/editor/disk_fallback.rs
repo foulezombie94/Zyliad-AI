@@ -37,6 +37,29 @@ pub fn upload_file_path(config: &Config, workspace_id: Uuid, id: Uuid, ext: &str
         .join(format!("{id}.{ext}"))
 }
 
+pub fn upload_object_key(workspace_id: Uuid, id: Uuid, ext: &str) -> String {
+    format!("{workspace_id}/{id}.{ext}")
+}
+
+pub fn export_file_path(config: &Config, job_id: Uuid) -> PathBuf {
+    root(config).join("exports").join(format!("{job_id}.mp4"))
+}
+
+pub fn export_object_key(workspace_id: Uuid, job_id: Uuid) -> String {
+    format!("{workspace_id}/exports/{job_id}.mp4")
+}
+
+pub async fn confined_existing_file(root: &Path, candidate: &Path) -> Option<PathBuf> {
+    let root = tokio::fs::canonicalize(root).await.ok()?;
+    let real = tokio::fs::canonicalize(candidate).await.ok()?;
+    let meta = tokio::fs::metadata(&real).await.ok()?;
+    if meta.is_file() && real.starts_with(&root) {
+        Some(real)
+    } else {
+        None
+    }
+}
+
 pub fn doc_path(config: &Config, workspace_id: Uuid, key: &str) -> PathBuf {
     root(config)
         .join("docs")
@@ -124,5 +147,26 @@ mod tests {
         assert!(!missing_schema("404 Not Found"));
         assert!(!missing_schema("PGRST301 JWT expired"));
         assert!(!missing_schema("duplicate key value"));
+    }
+
+    #[test]
+    fn server_export_path_stays_under_editor_state() {
+        let config = crate::test_config();
+        let job_id = uuid::Uuid::nil();
+        let path = super::export_file_path(&config, job_id);
+        assert!(path.starts_with(config.storage_dir.join("editor-state").join("exports")));
+        assert_eq!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some("00000000-0000-0000-0000-000000000000.mp4")
+        );
+        let workspace = uuid::Uuid::nil();
+        assert_eq!(
+            super::upload_object_key(workspace, job_id, "mp4"),
+            "00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000.mp4"
+        );
+        assert_eq!(
+            super::export_object_key(workspace, job_id),
+            "00000000-0000-0000-0000-000000000000/exports/00000000-0000-0000-0000-000000000000.mp4"
+        );
     }
 }

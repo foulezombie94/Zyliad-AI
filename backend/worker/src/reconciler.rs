@@ -2,6 +2,7 @@ use zyliad_core::config::Config;
 use zyliad_core::models::{Generation, Job, ProviderJob};
 use zyliad_core::supabase::{eq, select_all, Supabase};
 use zyliad_media::pipeline::fail_generation;
+use zyliad_providers::video::is_server_issued_job_id;
 use zyliad_providers::ProviderRegistry;
 
 use crate::jobs::{generation_is_stuck, lock_is_fresh, status_after_stale_lock};
@@ -35,6 +36,25 @@ async fn reconcile_provider_jobs(
         let Some(external_id) = job.external_job_id.clone() else {
             continue;
         };
+        if !is_server_issued_job_id(&job.provider, &external_id) {
+            tracing::warn!(
+                provider_job_id = %job.id,
+                "rejected provider job id that is not a server-issued identifier"
+            );
+            let _ = supabase
+                .update::<serde_json::Value>(
+                    token,
+                    "provider_jobs",
+                    &eq("id", job.id),
+                    serde_json::json!({
+                        "status": "failed",
+                        "error_message": "invalid provider job id",
+                        "last_checked_at": chrono::Utc::now()
+                    }),
+                )
+                .await;
+            continue;
+        }
         match providers.video.get_status(&external_id).await {
             Ok(status) => {
                 let mapped = match status.status.as_str() {

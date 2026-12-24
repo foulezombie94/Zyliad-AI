@@ -4,15 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { api } from "@/lib/api";
 import { apiWhenReady } from "@/lib/apiWhenReady";
-import { assetPlaybackUrl, editorSignedUrl, mediaDuration, revokeAuthorizedBlobUrls, uploadEditorFile } from "@/lib/editor/api";
+import { assetPlaybackUrl, editorSignedUrl, editorUploadPaths, mediaDuration, revokeAuthorizedBlobUrls, uploadEditorFile } from "@/lib/editor/api";
 import { AUDIO_MAX_BYTES, defaultClip, emptyDoc, uid } from "@/lib/editor/defaults";
-import { cloneDoc, persistableDoc, storageKey } from "@/lib/editor/document";
+import { cloneDoc, isTicketUrl, persistableDoc, sanitizeLoadedDoc, storageKey } from "@/lib/editor/document";
 import { toExportTimeline } from "@/lib/editor/exportPayload";
 import { cssFilter, fadeOpacity } from "@/lib/editor/preview";
 import { parseSrt } from "@/lib/editor/srt";
 import { audioClipsAt, clipDuration, clipEnd, findAsset, findClip, snapTime, splitClip, subtitleAt, timelineDuration, visualAt } from "@/lib/editor/timeline";
 import { waveformPeaks } from "@/lib/editor/waveform";
 import type { EditorDoc, ExportJob, MediaAsset, MobilePane, SaveState, TimelineClip, TrackKind, TransitionKind } from "@/lib/editor/types";
+import { currentUserId } from "@/lib/sessionUser";
 import type { Asset, Generation, Project } from "@/lib/types";
 
 function trackAccepts(kind: TrackKind, asset: MediaAsset) {
@@ -117,9 +118,12 @@ export function useEditorWorkspace() {
   const restoreUrls = useCallback(async (saved: EditorDoc) => {
     const assets = await Promise.all(
       saved.assets.map(async (asset) => {
-        if (asset.url) return asset;
+        if (asset.url && !isTicketUrl(asset.url)) return asset;
         if (asset.assetId) return { ...asset, url: await assetPlaybackUrl(asset.assetId) };
-        if (asset.uploadId) return { ...asset, url: await editorSignedUrl(`/v1/editor/uploads/${asset.uploadId}/url`, `/v1/editor/uploads/${asset.uploadId}/file`) };
+        if (asset.uploadId) {
+          const paths = editorUploadPaths(asset.uploadId);
+          return { ...asset, url: await editorSignedUrl(paths.url, paths.file) };
+        }
         return asset;
       }),
     );
@@ -139,9 +143,10 @@ export function useEditorWorkspace() {
     revokeBlobUrl(downloadUrlRef.current);
     setDownloadUrl(null);
     try {
-      const localRaw = window.localStorage.getItem(storageKey(project.id));
+      const userId = await currentUserId();
+      const localRaw = userId ? window.localStorage.getItem(storageKey(userId, project.id)) : null;
       if (localRaw) {
-        const restored = await restoreUrls(JSON.parse(localRaw) as EditorDoc);
+        const restored = await restoreUrls(sanitizeLoadedDoc(JSON.parse(localRaw) as EditorDoc));
         replaceDoc(restored);
         setPast([]);
         setFuture([]);
@@ -151,7 +156,7 @@ export function useEditorWorkspace() {
       try {
         const remote = await api<EditorDoc>(`/v1/editor/docs/${project.id}`);
         if (remote?.tracks) {
-          const restored = await restoreUrls(remote);
+          const restored = await restoreUrls(sanitizeLoadedDoc(remote));
           replaceDoc(restored);
           setPast([]);
           setFuture([]);
@@ -248,11 +253,14 @@ export function useEditorWorkspace() {
     const handle = window.setTimeout(() => {
       setSaveState("saving");
       const payload = persistableDoc(docRef.current);
-      try {
-        window.localStorage.setItem(storageKey(payload.projectId), JSON.stringify(payload));
-      } catch {
-        undefined;
-      }
+      void currentUserId().then((userId) => {
+        if (!userId) return;
+        try {
+          window.localStorage.setItem(storageKey(userId, payload.projectId), JSON.stringify(payload));
+        } catch {
+          undefined;
+        }
+      }).catch(() => undefined);
       const key = payload.projectId ?? "blank";
       void api("/v1/editor/docs", { method: "POST", body: JSON.stringify({ key, document: payload }) })
         .then(() => setSaveState("saved"))

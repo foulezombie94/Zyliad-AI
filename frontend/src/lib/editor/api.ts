@@ -1,8 +1,6 @@
-import { API_URL, api, mediaUrl, resolveApiUrl } from "@/lib/api";
+import { API_URL, api, authorizedBlobUrl, mediaUrl, resolveApiUrl, revokeAuthorizedBlobUrls } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import type { MediaAsset } from "@/lib/editor/types";
-
-const blobUrlsByPath = new Map<string, string>();
 
 export async function authToken() {
   const supabase = createClient();
@@ -24,22 +22,14 @@ export async function uploadEditorFile(file: File, kind: string) {
   return (await response.json()) as { upload_id: string; kind: string; mime: string; filename: string };
 }
 
-export async function authorizedBlobUrl(path: string) {
-  const token = await authToken();
-  const response = await fetch(`${API_URL}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok) throw new Error(await response.text());
-  const previous = blobUrlsByPath.get(path);
-  if (previous) URL.revokeObjectURL(previous);
-  const url = URL.createObjectURL(await response.blob());
-  blobUrlsByPath.set(path, url);
-  return url;
-}
+export { authorizedBlobUrl, revokeAuthorizedBlobUrls };
 
-export function revokeAuthorizedBlobUrls() {
-  for (const url of blobUrlsByPath.values()) URL.revokeObjectURL(url);
-  blobUrlsByPath.clear();
+export function editorUploadPaths(uploadId: string) {
+  const id = encodeURIComponent(uploadId);
+  return {
+    url: `/v1/editor/uploads/${id}/url`,
+    file: `/v1/editor/uploads/${id}/file`,
+  };
 }
 
 export async function assetPlaybackUrl(assetId: string) {

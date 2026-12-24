@@ -4,7 +4,22 @@ use serde::Serialize;
 
 use super::auth::AuthMode;
 use super::errors::ProviderError;
+use super::redact::redact_query_strings;
 use super::retry::with_retry;
+
+fn reject_unsafe_path(path: &str) -> Result<(), ProviderError> {
+    if !path.starts_with('/')
+        || path.contains("://")
+        || path.contains('?')
+        || path.contains('#')
+        || path.contains("..")
+        || path.contains('\\')
+        || path.contains('%')
+    {
+        return Err(ProviderError::response("invalid provider path"));
+    }
+    Ok(())
+}
 
 #[derive(Clone)]
 pub struct HttpClient {
@@ -30,6 +45,7 @@ impl HttpClient {
         path: &str,
         body: &B,
     ) -> Result<T, ProviderError> {
+        reject_unsafe_path(path)?;
         with_retry(|| async {
             let url = format!("{}{}", self.base_url, path);
             let builder = self.auth.apply(self.inner.post(url).json(body));
@@ -37,14 +53,18 @@ impl HttpClient {
             let status = response.status();
             let text = response.text().await?;
             if !status.is_success() {
-                return Err(ProviderError::Response(format!("{status}: {text}")));
+                return Err(ProviderError::response(format!(
+                    "{status}: {}",
+                    redact_query_strings(&text)
+                )));
             }
-            serde_json::from_str(&text).map_err(|e| ProviderError::Response(e.to_string()))
+            serde_json::from_str(&text).map_err(|e| ProviderError::response(e.to_string()))
         })
         .await
     }
 
     pub async fn get_json<T: DeserializeOwned>(&self, path: &str) -> Result<T, ProviderError> {
+        reject_unsafe_path(path)?;
         with_retry(|| async {
             let url = format!("{}{}", self.base_url, path);
             let builder = self.auth.apply(self.inner.get(url));
@@ -52,9 +72,12 @@ impl HttpClient {
             let status = response.status();
             let text = response.text().await?;
             if !status.is_success() {
-                return Err(ProviderError::Response(format!("{status}: {text}")));
+                return Err(ProviderError::response(format!(
+                    "{status}: {}",
+                    redact_query_strings(&text)
+                )));
             }
-            serde_json::from_str(&text).map_err(|e| ProviderError::Response(e.to_string()))
+            serde_json::from_str(&text).map_err(|e| ProviderError::response(e.to_string()))
         })
         .await
     }

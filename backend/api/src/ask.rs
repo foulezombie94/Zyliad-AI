@@ -3,14 +3,18 @@
 //! characters, writes a story, creates a character, or starts a generation.
 //! Replies follow `locale` (`fr` by default).
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use zyliad_core::credits::{current_balance, reserve};
+use uuid::Uuid;
+use zyliad_core::credits::{append_entry, current_balance, reserve};
 use zyliad_core::error::AppError;
 use zyliad_core::models::{Character, CreditEntry, Generation, Project};
 use zyliad_core::moderation::validate_prompt;
@@ -103,6 +107,7 @@ pub async fn ask(
     Json(body): Json<AskRequest>,
 ) -> Result<Json<AskResponse>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
+    validate_ask_attachments(body.attachments.as_deref())?;
     let locale = body.locale.as_deref().unwrap_or("fr");
     let fr = locale != "en";
     let last = body
@@ -329,6 +334,85 @@ pub async fn ask(
                 let prompt = extract_prompt(&last);
                 match validate_prompt(&prompt) {
                     Ok(prompt) => {
+                        let workspace = workspace_for(&state, &token, user.id).await?;
+                        let credits =
+                            current_balance(&state.supabase, &token, workspace.id).await?;
+                        if credits < 1.0 {
+                            tools.push(AskTool {
+                                name: "write_story".into(),
+                                label: "Story Engine".into(),
+                                status: "error".into(),
+                                summary: if fr {
+                                    "Crédits insuffisants.".into()
+                                } else {
+                                    "Not enough credits.".into()
+                                },
+                                href: Some("/studio/credits".into()),
+                            });
+                            replies.push(if fr {
+                                format!(
+                                    "Il faut des crédits pour écrire une histoire. Solde actuel : {credits}."
+                                )
+                            } else {
+                                format!(
+                                    "Writing a story needs credits. Current balance: {credits}."
+                                )
+                            });
+                            actions.push(AskAction {
+                                label: if fr {
+                                    "Voir les crédits".into()
+                                } else {
+                                    "Open credits".into()
+                                },
+                                href: "/studio/credits".into(),
+                            });
+                            continue;
+                        }
+                        if !allow_write_story(user.id) {
+                            tools.push(AskTool {
+                                name: "write_story".into(),
+                                label: "Story Engine".into(),
+                                status: "error".into(),
+                                summary: if fr {
+                                    "Trop de demandes d'écriture.".into()
+                                } else {
+                                    "Too many story requests.".into()
+                                },
+                                href: Some("/studio/story".into()),
+                            });
+                            replies.push(if fr {
+                                "Trop de demandes d'écriture. Réessayez dans une minute.".into()
+                            } else {
+                                "Too many story requests. Try again in a minute.".into()
+                            });
+                            continue;
+                        }
+                        let debit_key = format!("ask-story-{}", Uuid::new_v4());
+                        if let Err(err) = append_entry(
+                            &state.supabase,
+                            &token,
+                            workspace.id,
+                            None,
+                            "adjustment",
+                            -1.0,
+                            &debit_key,
+                        )
+                        .await
+                        {
+                            tools.push(AskTool {
+                                name: "write_story".into(),
+                                label: "Story Engine".into(),
+                                status: "error".into(),
+                                summary: if fr {
+                                    "Crédits insuffisants.".into()
+                                } else {
+                                    "Not enough credits.".into()
+                                },
+                                href: Some("/studio/credits".into()),
+                            });
+                            replies.push(err.to_string());
+                            continue;
+                        }
                         let format = detect_format(&plan_input);
                         let providers = ProviderRegistry::from_config(&state.config);
                         match zyliad_story::build_package_with_theme(
@@ -388,6 +472,16 @@ pub async fn ask(
                                 });
                             }
                             Err(err) => {
+                                let _ = append_entry(
+                                    &state.supabase,
+                                    &token,
+                                    workspace.id,
+                                    None,
+                                    "refund",
+                                    1.0,
+                                    &format!("refund-{debit_key}"),
+                                )
+                                .await;
                                 tools.push(AskTool {
                                     name: "write_story".into(),
                                     label: "Story Engine".into(),
@@ -519,6 +613,7 @@ pub async fn ask(
                         let prompt = crate::theme::apply_theme(&prompt, body.theme.as_deref());
                         let format = detect_format(&plan_input);
                         let workspace = workspace_for(&state, &token, user.id).await?;
+                        let write_token = write_token(&state, &token);
                         let credits =
                             current_balance(&state.supabase, &token, workspace.id).await?;
                         if credits < 24.0 {
@@ -572,7 +667,7 @@ pub async fn ask(
                             let generations: Vec<Generation> = state
                                 .supabase
                                 .insert(
-                                    &token,
+                                    write_token,
                                     "generations",
                                     json!({
                                         "project_id": project.id,
@@ -591,14 +686,24 @@ pub async fn ask(
                             let generation = generations.into_iter().next().ok_or_else(|| {
                                 AppError::Other(anyhow::anyhow!("generation insert failed"))
                             })?;
-                            reserve(
+                            if let Err(err) = reserve(
                                 &state.supabase,
-                                &token,
+                                write_token,
                                 project.workspace_id,
                                 generation.id,
                                 24.0,
                             )
-                            .await?;
+                            .await
+                            {
+                                let _ = zyliad_media::pipeline::fail_generation(
+                                    &state.supabase,
+                                    write_token,
+                                    generation.id,
+                                    "Réservation de crédits impossible.",
+                                )
+                                .await;
+                                return Err(err.into());
+                            }
                             let _ = state
                                 .supabase
                                 .update::<serde_json::Value>(
@@ -610,7 +715,7 @@ pub async fn ask(
                                 .await;
                             enqueue_job(
                                 &state,
-                                &token,
+                                write_token,
                                 generation.id,
                                 project.workspace_id,
                                 "generation.run",
@@ -1215,4 +1320,115 @@ fn urlencoding_lite(value: &str) -> String {
             _ => format!("%{byte:02X}"),
         })
         .collect()
+}
+
+fn write_token<'a>(state: &'a AppState, user_token: &'a str) -> &'a str {
+    state
+        .supabase
+        .service_token()
+        .filter(|token| !token.is_empty())
+        .unwrap_or(user_token)
+}
+
+fn allow_write_story(user_id: Uuid) -> bool {
+    const WINDOW: Duration = Duration::from_secs(60);
+    const MAX_REQUESTS: usize = 8;
+    static LIMITER: OnceLock<Mutex<HashMap<Uuid, Vec<Instant>>>> = OnceLock::new();
+    let mut map = LIMITER
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|err| err.into_inner());
+    let now = Instant::now();
+    let entries = map.entry(user_id).or_default();
+    entries.retain(|stamp| now.duration_since(*stamp) < WINDOW);
+    if entries.len() >= MAX_REQUESTS {
+        return false;
+    }
+    entries.push(now);
+    true
+}
+
+fn validate_ask_attachments(attachments: Option<&[AskAttachment]>) -> Result<(), AppError> {
+    let Some(attachments) = attachments else {
+        return Ok(());
+    };
+    if attachments.len() > 8 {
+        return Err(AppError::BadRequest("Trop de fichiers joints.".into()));
+    }
+    for item in attachments {
+        if item.name.chars().count() > 200 {
+            return Err(AppError::BadRequest(
+                "Le nom du fichier joint est trop long.".into(),
+            ));
+        }
+        if let Some(raw) = item
+            .image_base64
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            validate_ask_image(raw, item.kind.as_deref())?;
+        }
+    }
+    Ok(())
+}
+
+fn validate_ask_image(raw: &str, kind: Option<&str>) -> Result<(), AppError> {
+    if let Some(kind) = kind.map(str::trim).filter(|value| !value.is_empty()) {
+        let lowered = kind.to_ascii_lowercase();
+        if !matches!(
+            lowered.as_str(),
+            "image/jpeg" | "image/jpg" | "image/png" | "image/gif" | "image/webp"
+        ) {
+            return Err(AppError::BadRequest(
+                "Le type du fichier joint n'est pas une image prise en charge.".into(),
+            ));
+        }
+    }
+    let payload = raw.split(',').next_back().unwrap_or(raw).trim();
+    if payload.len() > 3_400_000 {
+        return Err(AppError::BadRequest("L'image est trop lourde.".into()));
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(payload)
+        .map_err(|_| AppError::BadRequest("Image illisible.".into()))?;
+    if bytes.len() > 2_500_000 {
+        return Err(AppError::BadRequest("L'image est trop lourde.".into()));
+    }
+    if bytes.is_empty() {
+        return Err(AppError::BadRequest("Image vide.".into()));
+    }
+    let sniffed = sniff_image_mime(&bytes).ok_or_else(|| {
+        AppError::BadRequest("Le fichier n'est pas une image prise en charge.".into())
+    })?;
+    if let Some(kind) = kind.map(str::trim).filter(|value| !value.is_empty()) {
+        let lowered = kind.to_ascii_lowercase();
+        let declared = if lowered == "image/jpg" {
+            "image/jpeg"
+        } else {
+            lowered.as_str()
+        };
+        if declared != sniffed {
+            return Err(AppError::BadRequest(
+                "Le type déclaré ne correspond pas à l'image.".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn sniff_image_mime(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.len() >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF {
+        Some("image/jpeg")
+    } else if bytes.len() >= 8
+        && bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A])
+    {
+        Some("image/png")
+    } else if bytes.len() >= 6 && (bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a")) {
+        Some("image/gif")
+    } else if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
 }

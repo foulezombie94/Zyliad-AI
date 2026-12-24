@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use tracing_subscriber::EnvFilter;
 use zyliad_core::config::Config;
-use zyliad_core::models::Job;
+use zyliad_core::models::{Generation, Job};
 use zyliad_core::supabase::{eq, select_all, Supabase};
 use zyliad_media::pipeline::{fail_generation, reassemble, regenerate_shot, run_generation};
 
@@ -88,16 +88,40 @@ async fn tick(config: &Config, supabase: &Supabase, token: &str) -> anyhow::Resu
         .await
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
+    let mut generation_authorized = false;
     let result = match (job.kind.as_str(), job.generation_id) {
         ("generation.run", Some(generation_id)) => {
-            run_generation(config, supabase, token, generation_id).await
+            match authorize_job_generation(supabase, token, &job, generation_id, None).await {
+                Ok(()) => {
+                    generation_authorized = true;
+                    run_generation(config, supabase, token, generation_id).await
+                }
+                Err(err) => Err(err),
+            }
         }
         ("generation.reassemble", Some(generation_id)) => {
-            reassemble(config, supabase, token, generation_id).await
+            match authorize_job_generation(supabase, token, &job, generation_id, None).await {
+                Ok(()) => {
+                    generation_authorized = true;
+                    reassemble(config, supabase, token, generation_id).await
+                }
+                Err(err) => Err(err),
+            }
         }
         ("shot.regenerate", Some(generation_id)) => {
-            let shot_id = job.payload["shot_id"].as_str().unwrap_or_default();
-            regenerate_shot(config, supabase, token, generation_id, shot_id).await
+            let shot_id = job
+                .payload
+                .get("shot_id")
+                .and_then(|value| value.as_str())
+                .unwrap_or("");
+            match authorize_job_generation(supabase, token, &job, generation_id, Some(shot_id)).await
+            {
+                Ok(()) => {
+                    generation_authorized = true;
+                    regenerate_shot(config, supabase, token, generation_id, shot_id).await
+                }
+                Err(err) => Err(err),
+            }
         }
         _ => Ok(()),
     };
@@ -114,8 +138,10 @@ async fn tick(config: &Config, supabase: &Supabase, token: &str) -> anyhow::Resu
                 .await;
         }
         Err(err) => {
-            if let Some(generation_id) = job.generation_id {
-                fail_generation(supabase, token, generation_id, &err.to_string()).await;
+            if generation_authorized {
+                if let Some(generation_id) = job.generation_id {
+                    fail_generation(supabase, token, generation_id, &err.to_string()).await;
+                }
             }
             let _ = supabase
                 .update::<serde_json::Value>(
@@ -131,5 +157,35 @@ async fn tick(config: &Config, supabase: &Supabase, token: &str) -> anyhow::Resu
         }
     }
 
+    Ok(())
+}
+
+async fn authorize_job_generation(
+    supabase: &Supabase,
+    token: &str,
+    job: &Job,
+    generation_id: impl ToString,
+    shot_id: Option<&str>,
+) -> anyhow::Result<()> {
+    let generations: Vec<Generation> = supabase
+        .select(
+            token,
+            "generations",
+            &format!("{}&{}", select_all(), eq("id", generation_id.to_string())),
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    let generation = generations
+        .into_iter()
+        .next()
+        .ok_or_else(|| anyhow::anyhow!("generation not found"))?;
+    if !jobs::generation_belongs_to_job(generation.workspace_id, job.workspace_id) {
+        anyhow::bail!("generation workspace mismatch");
+    }
+    if let Some(shot_id) = shot_id {
+        if !jobs::storyboard_contains_shot(generation.storyboard.as_ref(), shot_id) {
+            anyhow::bail!("shot_id is not on the generation storyboard");
+        }
+    }
     Ok(())
 }

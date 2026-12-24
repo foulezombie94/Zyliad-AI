@@ -102,8 +102,17 @@ for (const table of editorTables) {
 mustContain("core_schema.sql", core, "create or replace function public.is_workspace_member");
 mustContain("core_schema.sql", core, "m.user_id = (select auth.uid())");
 mustContain("core_schema.sql", core, "create policy jobs_select_member on public.jobs");
-mustContain("core_schema.sql", core, "create policy jobs_insert_member on public.jobs");
-mustContain("core_schema.sql", core, "create policy jobs_update_member on public.jobs");
+mustContain("core_schema.sql", core, "drop policy if exists jobs_insert_member on public.jobs");
+mustContain("core_schema.sql", core, "drop policy if exists jobs_update_member on public.jobs");
+mustContain("core_schema.sql", core, "grant select on public.jobs to authenticated");
+mustContain("core_schema.sql", core, "create or replace function public.reserve_workspace_credits");
+mustContain("core_schema.sql", core, "create or replace function public.append_workspace_credit");
+if (core.includes("create policy jobs_insert_member on public.jobs")) {
+  failures.push("core_schema.sql: authenticated must not insert jobs");
+}
+if (core.includes("create policy jobs_update_member on public.jobs")) {
+  failures.push("core_schema.sql: authenticated must not update jobs");
+}
 mustMatch(
   "core_schema.sql",
   core,
