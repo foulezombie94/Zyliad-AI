@@ -1,5 +1,7 @@
 use super::timeline_math::clip_timeline_duration;
-use super::types::*;
+use super::types::{
+    default_color, default_font, default_outline, default_position, SubtitleStyle, TimelineExport,
+};
 use std::path::Path;
 
 pub(crate) async fn write_ass(
@@ -23,12 +25,13 @@ pub(crate) async fn write_ass(
             continue;
         }
         for clip in &track.clips {
-            let text = clip.text.clone().unwrap_or_default();
+            let text = strip_controls(&clip.text.clone().unwrap_or_default());
             if text.trim().is_empty() {
                 continue;
             }
             if let Some(custom) = &clip.style {
                 style = custom.clone();
+                style.font = allowed_font(&style.font);
             }
             let start = clip.start.max(0.0);
             let end = start + clip_timeline_duration(clip);
@@ -59,7 +62,7 @@ pub(crate) async fn write_ass(
         };
     let body = format!(
         "[Script Info]\nScriptType: v4.00+\nPlayResX: {width}\nPlayResY: {height}\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,{font},{size},{primary},&H000000FF,{outline},{back},0,0,0,0,100,100,0,0,{border_style},3,0,{alignment},40,40,70,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n{events}",
-        font = style.font.replace(',', " "),
+        font = allowed_font(&style.font),
         size = style.size.clamp(16, 96),
     );
     tokio::fs::write(path, body).await?;
@@ -75,12 +78,23 @@ fn ass_time(seconds: f64) -> String {
     format!("{hours}:{minutes:02}:{secs:02}.{cs:02}")
 }
 
+fn allowed_font(input: &str) -> String {
+    let cleaned = strip_controls(input);
+    match cleaned.as_str() {
+        "Arial" | "Georgia" | "Verdana" | "Impact" => cleaned,
+        _ => default_font(),
+    }
+}
+
+fn strip_controls(input: &str) -> String {
+    input.chars().filter(|ch| !ch.is_control()).collect()
+}
+
 fn escape_ass(input: &str) -> String {
-    input
+    strip_controls(input)
         .replace('\\', "\\\\")
         .replace('{', "\\{")
         .replace('}', "\\}")
-        .replace('\n', "\\N")
 }
 
 fn ass_color(hex: &str, alpha: &str) -> String {

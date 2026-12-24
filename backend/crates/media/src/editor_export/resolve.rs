@@ -1,5 +1,5 @@
 use super::models::{EditorJobRow, EditorUploadRow, StagedSource};
-use super::sniff::{allowed_media_ext, sniff_media};
+use super::sniff::{allowed_media_ext, id3v2_audio_offset, sniff_media};
 use super::storage::EditorRuntime;
 use crate::edit::{ResolvedAsset, TimelineExport};
 use crate::storage::LocalStorage;
@@ -95,9 +95,10 @@ pub(crate) async fn resolve_job_assets(
                 runtime
                     .download_to(supabase, token, &staged_item.storage_path, &dest)
                     .await?;
+                let kind = sniff_generation_source(&dest).await?;
                 resolved.push(ResolvedAsset {
                     id: asset.id.clone(),
-                    kind: staged_item.kind.clone(),
+                    kind,
                     path: dest,
                 });
                 continue;
@@ -120,13 +121,10 @@ pub(crate) async fn resolve_job_assets(
             let local_path =
                 confined_workspace_asset(&local, job.workspace_id, &found.storage_key)?;
             if local_path.exists() {
+                let kind = sniff_generation_source(&local_path).await?;
                 resolved.push(ResolvedAsset {
                     id: asset.id.clone(),
-                    kind: if asset.kind.is_empty() {
-                        found.kind
-                    } else {
-                        asset.kind.clone()
-                    },
+                    kind,
                     path: local_path,
                 });
             } else {
@@ -170,6 +168,7 @@ pub async fn stage_generation_assets(
         if !path.exists() {
             continue;
         }
+        sniff_generation_source(&path).await?;
         let storage_path = format!("{workspace_id}/sources/{asset_uuid}");
         let mime = found
             .mime_type
@@ -317,15 +316,49 @@ fn ensure_workspace_object_key(workspace_id: Uuid, storage_path: &str) -> anyhow
 }
 
 async fn verify_sniffed_media(path: &Path, expected_ext: &str) -> anyhow::Result<String> {
+    let (kind, ext) = sniff_media_file(path).await?;
+    if ext != expected_ext {
+        anyhow::bail!("L'extension du média ne correspond pas au contenu.");
+    }
+    Ok(kind)
+}
+
+async fn sniff_generation_source(path: &Path) -> anyhow::Result<String> {
+    let (kind, ext) = sniff_media_file(path).await?;
+    if let Some(expected) = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .and_then(allowed_media_ext)
+    {
+        if ext != expected {
+            anyhow::bail!("L'extension du média ne correspond pas au contenu.");
+        }
+    }
+    Ok(kind)
+}
+
+async fn sniff_media_file(path: &Path) -> anyhow::Result<(String, &'static str)> {
     let mut file = tokio::fs::File::open(path).await?;
     let mut header = vec![0u8; 32];
     let read = file.read(&mut header).await?;
     header.truncate(read);
+    if header.starts_with(b"ID3") {
+        let Some(offset) = id3v2_audio_offset(&header) else {
+            anyhow::bail!("Le contenu du média n'est pas reconnu.");
+        };
+        let need = offset.saturating_add(2);
+        if need > 1_048_576 {
+            anyhow::bail!("Le contenu du média n'est pas reconnu.");
+        }
+        if header.len() < need {
+            header.resize(need, 0);
+            file = tokio::fs::File::open(path).await?;
+            let read = file.read(&mut header).await?;
+            header.truncate(read);
+        }
+    }
     let Some((kind, ext)) = sniff_media(&header) else {
         anyhow::bail!("Le contenu du média n'est pas reconnu.");
     };
-    if ext != expected_ext {
-        anyhow::bail!("L'extension du média ne correspond pas au contenu.");
-    }
-    Ok(kind.to_string())
+    Ok((kind.to_string(), ext))
 }

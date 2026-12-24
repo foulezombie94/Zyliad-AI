@@ -49,6 +49,9 @@ function ProjectView() {
     let source: EventSource | null = null;
     let cancelled = false;
     let poll: number | undefined;
+    let reconnectTimer: number | undefined;
+    let reconnectAttempt = 0;
+    const terminalStatuses = ["completed", "failed", "cancelled"];
 
     const refresh = () =>
       api<Generation>(`/v1/generations/${generationId}`).then((next) => {
@@ -57,10 +60,11 @@ function ProjectView() {
       });
 
     const startPolling = (intervalMs: number) => {
+      if (poll !== undefined) return;
       poll = window.setInterval(() => {
         void refresh()
           .then((next) => {
-            if (next && ["completed", "failed", "cancelled"].includes(next.status) && poll) {
+            if (next && terminalStatuses.includes(next.status) && poll) {
               window.clearInterval(poll);
               poll = undefined;
             }
@@ -69,39 +73,66 @@ function ProjectView() {
       }, intervalMs);
     };
 
-    async function listen() {
+    const stopSource = () => {
+      source?.close();
+      source = null;
+    };
+
+    const scheduleReconnect = () => {
+      if (cancelled || reconnectTimer !== undefined) return;
+      const delay = Math.min(1000 * 2 ** reconnectAttempt, 8000);
+      reconnectAttempt += 1;
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = undefined;
+        void connectSse();
+      }, delay);
+    };
+
+    async function connectSse() {
+      if (cancelled) return;
       try {
+        const current = await refresh().catch(() => null);
+        if (cancelled) return;
+        if (current && terminalStatuses.includes(current.status)) {
+          stopSource();
+          return;
+        }
         const ticket = await api<{ url: string }>(`/v1/generations/${generationId}/events-ticket`);
         if (cancelled) return;
+        stopSource();
         source = new EventSource(resolveApiUrl(ticket.url));
         const handle = (event: MessageEvent) => {
+          reconnectAttempt = 0;
           const payload = JSON.parse(event.data) as ProgressEvent;
           setProgress(payload);
           void refresh();
+          if (terminalStatuses.includes(payload.status)) {
+            stopSource();
+          }
         };
         source.onmessage = handle;
         source.addEventListener("generation.progress", handle as EventListener);
         source.onerror = () => {
-          source?.close();
-          source = null;
+          stopSource();
           if (cancelled) return;
-          if (poll !== undefined) window.clearInterval(poll);
-          startPolling(1000);
+          scheduleReconnect();
         };
-        startPolling(2500);
       } catch {
         if (cancelled) return;
         startPolling(1000);
+        scheduleReconnect();
       }
     }
 
     void refresh().catch(() => undefined);
-    void listen();
+    startPolling(2500);
+    void connectSse();
 
     return () => {
       cancelled = true;
-      source?.close();
+      stopSource();
       if (poll !== undefined) window.clearInterval(poll);
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
     };
   }, [generationId]);
 

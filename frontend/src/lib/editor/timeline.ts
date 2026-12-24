@@ -1,6 +1,14 @@
 import { uid } from "@/lib/editor/defaults";
 import type { EditorDoc, MediaAsset, TimelineClip, Track, TrackKind } from "@/lib/editor/types";
 
+export const MAX_TIMELINE_SECONDS = 600;
+export const MAX_TIMELINE_TICKS = MAX_TIMELINE_SECONDS + 1;
+
+export function clampClipStart(value: number) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(MAX_TIMELINE_SECONDS, Math.max(0, value));
+}
+
 export function clipDuration(clip: TimelineClip) {
   return Math.max(0.1, (clip.outPoint - clip.inPoint) / Math.max(0.25, clip.speed));
 }
@@ -14,7 +22,7 @@ export function timelineDuration(doc: EditorDoc) {
   for (const track of doc.tracks) {
     for (const clip of track.clips) max = Math.max(max, clipEnd(clip));
   }
-  return Math.max(0.1, max);
+  return Math.min(MAX_TIMELINE_SECONDS, Math.max(0.1, max));
 }
 
 export function formatTimecode(seconds: number, fps = 30) {
@@ -90,7 +98,7 @@ export function snapTime(doc: EditorDoc, time: number, playhead: number, enabled
       best = point;
     }
   }
-  return Math.max(0, best);
+  return clampClipStart(best);
 }
 
 export function splitClip(clip: TimelineClip, timelineTime: number): [TimelineClip, TimelineClip] | null {

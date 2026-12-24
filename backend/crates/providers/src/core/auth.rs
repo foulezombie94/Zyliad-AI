@@ -1,9 +1,15 @@
 #[derive(Clone, Debug)]
 pub enum AuthMode {
     Bearer(String),
-    Header { name: String, value: String },
+    Header {
+        name: String,
+        value: String,
+    },
     #[allow(dead_code)]
-    Query { name: String, value: String },
+    Query {
+        name: String,
+        value: String,
+    },
 }
 
 impl AuthMode {

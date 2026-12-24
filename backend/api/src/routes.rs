@@ -7,6 +7,7 @@
 use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 
+use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -23,6 +24,7 @@ use zyliad_core::models::{
 };
 use zyliad_core::moderation::validate_prompt;
 use zyliad_core::supabase::{eq, order_desc, select_all};
+use zyliad_media::editor_runtime::sniff_media;
 use zyliad_media::pipeline::{
     cancel_generation, fail_generation, reassemble, regenerate_shot as run_regenerate_shot,
     run_generation,
@@ -197,6 +199,7 @@ async fn create_project(
     let (token, user) = auth(&state, &headers).await?;
     let raw_prompt = validate_prompt(&body.prompt)?;
     let prompt = crate::theme::apply_theme(&raw_prompt, body.theme.as_deref());
+    let duration_seconds = bound_duration_seconds(body.duration_seconds.unwrap_or(30))?;
     let workspace = workspace_for(&state, &token, user.id).await?;
     let rows: Vec<Project> = state
         .supabase
@@ -209,7 +212,7 @@ async fn create_project(
                 "title": body.title.unwrap_or_else(|| raw_prompt.chars().take(48).collect()),
                 "prompt": prompt,
                 "format": body.format.unwrap_or_else(|| "vertical".into()),
-                "duration_seconds": body.duration_seconds.unwrap_or(30),
+                "duration_seconds": duration_seconds,
                 "status": "draft"
             }),
         )
@@ -270,7 +273,17 @@ fn decode_music(raw: &str) -> Result<Vec<u8>, AppError> {
     if bytes.len() > 15 * 1024 * 1024 {
         return Err(AppError::BadRequest("La musique dépasse 15 Mo.".into()));
     }
+    sniff_music(&bytes)?;
     Ok(bytes)
+}
+
+fn sniff_music(bytes: &[u8]) -> Result<&'static str, AppError> {
+    match sniff_media(bytes) {
+        Some(("audio", ext @ ("mp3" | "wav" | "m4a" | "aac" | "ogg"))) => Ok(ext),
+        _ => Err(AppError::BadRequest(
+            "Formats acceptés : MP3, WAV, M4A, AAC, OGG.".into(),
+        )),
+    }
 }
 
 fn music_extension(mime: Option<&str>) -> Result<&'static str, AppError> {
@@ -301,6 +314,8 @@ async fn music_duration_seconds(ffprobe: &str, path: &std::path::Path) -> Result
         .args([
             "-v",
             "error",
+            "-protocol_whitelist",
+            "file",
             "-show_entries",
             "format=duration",
             "-of",
@@ -361,10 +376,17 @@ async fn generate(
     let (without_series, _) = zyliad_story::split_series_context(&project.prompt);
     let (clean_prompt, _) = zyliad_story::split_theme_prompt(&without_series);
     validate_prompt(&clean_prompt)?;
+    bound_duration_seconds(project.duration_seconds)?;
 
     let workspace = workspace_for(&state, &token, user.id).await?;
     if project.workspace_id != workspace.id {
         return Err(AppError::Forbidden("Projet inaccessible.".into()).into());
+    }
+    require_workspace_editor(&state, &token, user.id, project.workspace_id).await?;
+    if !state.tickets.allow_media_job(user.id).await {
+        return Err(
+            AppError::Conflict("Trop de générations. Réessaie dans une minute.".into()).into(),
+        );
     }
     let service = write_token(&state, &token);
 
@@ -383,7 +405,7 @@ async fn generate(
                 "progress_total": 12,
                 "prompt": project.prompt,
                 "estimated_credits": GENERATION_CREDIT_COST,
-                "reserved_credits": GENERATION_CREDIT_COST,
+                "reserved_credits": 0,
                 "production_plan": {
                     "image_model": normalize_image_model(settings.image_model.as_deref()),
                     "video_model": normalize_video_model(settings.video_model.as_deref()),
@@ -417,6 +439,68 @@ async fn generate(
         return Err(err.into());
     }
 
+    match state
+        .supabase
+        .update::<Generation>(
+            service,
+            "generations",
+            &eq("id", generation.id),
+            json!({ "reserved_credits": GENERATION_CREDIT_COST }),
+        )
+        .await
+    {
+        Ok(rows) => {
+            if let Some(row) = rows.into_iter().next() {
+                generation = row;
+            } else {
+                generation.reserved_credits = Some(GENERATION_CREDIT_COST);
+            }
+        }
+        Err(err) => {
+            let _ = refund_reservation(
+                &state.supabase,
+                service,
+                project.workspace_id,
+                generation.id,
+                GENERATION_CREDIT_COST,
+            )
+            .await;
+            let _ = fail_generation(
+                &state.supabase,
+                service,
+                generation.id,
+                "Réservation de crédits impossible.",
+            )
+            .await;
+            return Err(err.into());
+        }
+    }
+
+    if let Ok(rows) = state
+        .supabase
+        .select::<Generation>(
+            service,
+            "generations",
+            &format!("{}&{}", select_all(), eq("id", generation.id)),
+        )
+        .await
+    {
+        if let Some(latest) = rows.into_iter().next() {
+            generation = latest;
+            if matches!(generation.status.as_str(), "cancelled" | "failed") {
+                let _ = refund_reservation(
+                    &state.supabase,
+                    service,
+                    project.workspace_id,
+                    generation.id,
+                    GENERATION_CREDIT_COST,
+                )
+                .await;
+                return Ok(Json(generation));
+            }
+        }
+    }
+
     if let Some(raw) = settings
         .music_base64
         .as_deref()
@@ -424,7 +508,8 @@ async fn generate(
     {
         let music_result = async {
             let bytes = decode_music(raw)?;
-            let ext = music_extension(settings.music_mime.as_deref())?;
+            music_extension(settings.music_mime.as_deref())?;
+            let ext = sniff_music(&bytes)?;
             let key = format!(
                 "{}/{}/music/custom.{ext}",
                 project.workspace_id, generation.id
@@ -438,7 +523,9 @@ async fn generate(
                 music_duration_seconds(&ffprobe_path(&state.config.ffmpeg_path), &path).await?;
             if duration > 600.0 {
                 let _ = tokio::fs::remove_file(&path).await;
-                return Err(AppError::BadRequest("La musique dépasse 10 minutes.".into()));
+                return Err(AppError::BadRequest(
+                    "La musique dépasse 10 minutes.".into(),
+                ));
             }
             Ok::<_, AppError>((key, path))
         }
@@ -454,13 +541,9 @@ async fn generate(
                     GENERATION_CREDIT_COST,
                 )
                 .await;
-                let _ = fail_generation(
-                    &state.supabase,
-                    service,
-                    generation.id,
-                    "Musique invalide.",
-                )
-                .await;
+                let _ =
+                    fail_generation(&state.supabase, service, generation.id, "Musique invalide.")
+                        .await;
                 return Err(err.into());
             }
         };
@@ -569,8 +652,26 @@ async fn regenerate_shot(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let generation = load_generation(&state, &token, id).await?;
-    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    require_workspace_editor(&state, &token, user.id, generation.workspace_id).await?;
+    reject_if_generation_running(&generation)?;
+    if !state.tickets.allow_media_job(user.id).await {
+        return Err(
+            AppError::Conflict("Trop de régénérations. Réessaie dans une minute.".into()).into(),
+        );
+    }
     let service = write_token(&state, &token);
+    let _ = state
+        .supabase
+        .update::<serde_json::Value>(
+            service,
+            "generations",
+            &eq("id", generation.id),
+            json!({
+                "status": "generating_video",
+                "current_step": format!("Régénération du plan {shot_id}")
+            }),
+        )
+        .await;
     enqueue_job(
         &state,
         service,
@@ -603,7 +704,7 @@ async fn patch_shot(
 ) -> Result<Json<Generation>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let mut generation = load_generation(&state, &token, id).await?;
-    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    require_workspace_editor(&state, &token, user.id, generation.workspace_id).await?;
     let service = write_token(&state, &token);
     let mut board = generation
         .storyboard
@@ -612,6 +713,12 @@ async fn patch_shot(
     if let Some(shots) = board.get_mut("shots").and_then(|v| v.as_array_mut()) {
         if let Some(shot) = shots.iter_mut().find(|shot| shot["id"] == shot_id) {
             if let Some(dialogue) = body.dialogue {
+                if dialogue.chars().count() > 2000 {
+                    return Err(AppError::BadRequest(
+                        "Le dialogue dépasse la limite de 2000 caractères.".into(),
+                    )
+                    .into());
+                }
                 shot["dialogue"] = json!(dialogue);
             }
             if let Some(action) = body.action {
@@ -642,8 +749,26 @@ async fn reassemble_generation(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let generation = load_generation(&state, &token, id).await?;
-    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    require_workspace_editor(&state, &token, user.id, generation.workspace_id).await?;
+    reject_if_generation_running(&generation)?;
+    if !state.tickets.allow_media_job(user.id).await {
+        return Err(
+            AppError::Conflict("Trop de régénérations. Réessaie dans une minute.".into()).into(),
+        );
+    }
     let service = write_token(&state, &token);
+    let _ = state
+        .supabase
+        .update::<serde_json::Value>(
+            service,
+            "generations",
+            &eq("id", generation.id),
+            json!({
+                "status": "assembling",
+                "current_step": "Réassemblage"
+            }),
+        )
+        .await;
     enqueue_job(
         &state,
         service,
@@ -688,7 +813,7 @@ async fn edit_generation(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let generation = load_generation(&state, &token, id).await?;
-    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    require_workspace_editor(&state, &token, user.id, generation.workspace_id).await?;
     let service = write_token(&state, &token).to_string();
     if body.clips.is_empty() {
         return Err(AppError::BadRequest("Ajoute au moins un plan.".into()).into());
@@ -764,6 +889,18 @@ async fn edit_generation(
     let bg_token = service.clone();
     let bg_generation = generation.clone();
     let bg_export_key = export_key.clone();
+    let bg_user_id = user.id;
+
+    if !state.tickets.allow_edit(user.id).await {
+        return Err(
+            AppError::Conflict("Trop de montages. Réessaie dans une minute.".into()).into(),
+        );
+    }
+    if !state.tickets.try_begin_edit(user.id).await {
+        return Err(
+            AppError::Conflict("Trop de montages en cours. Réessaie plus tard.".into()).into(),
+        );
+    }
 
     tokio::spawn(async move {
         let duration = match zyliad_media::edit::render_edit(zyliad_media::edit::EditRender {
@@ -782,6 +919,7 @@ async fn edit_generation(
             Ok(duration) => duration,
             Err(err) => {
                 tracing::error!("edit render failed: {err:?}");
+                bg_state.tickets.end_edit(bg_user_id).await;
                 return;
             }
         };
@@ -807,6 +945,7 @@ async fn edit_generation(
         if let Err(err) = inserted {
             tracing::error!("edit asset insert failed: {err:?}");
         }
+        bg_state.tickets.end_edit(bg_user_id).await;
     });
 
     Ok(Json(json!({
@@ -824,7 +963,7 @@ async fn cancel(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let generation = load_generation(&state, &token, id).await?;
-    require_workspace_member(&state, &token, user.id, generation.workspace_id).await?;
+    require_workspace_editor(&state, &token, user.id, generation.workspace_id).await?;
     let service = write_token(&state, &token);
     cancel_generation(&state.supabase, service, id)
         .await
@@ -846,11 +985,12 @@ async fn preview_story(
         .into());
     }
     let prompt = validate_prompt(&body.prompt)?;
+    let duration_seconds = bound_duration_seconds(body.duration_seconds.unwrap_or(30))?;
     let providers = ProviderRegistry::from_config(&state.config);
     let package = zyliad_story::build_package_with_theme(
         &prompt,
         body.format.as_deref().unwrap_or("vertical"),
-        body.duration_seconds.unwrap_or(30),
+        duration_seconds,
         providers.llm.as_ref(),
         body.theme.as_deref(),
     )
@@ -1023,36 +1163,28 @@ async fn webhook(
     State(state): State<Arc<AppState>>,
     Path(provider): Path<String>,
     headers: HeaderMap,
-    Json(payload): Json<serde_json::Value>,
+    body: Bytes,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let Some(secret) = state
-        .config
-        .webhook_secret
-        .as_deref()
-        .filter(|value| !value.is_empty())
-    else {
-        return Err(AppError::Unauthorized("Webhook non signé.".into()).into());
-    };
-    let provided = headers
-        .get("x-webhook-secret")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    if !constant_time_eq(provided.as_bytes(), secret.as_bytes()) {
-        return Err(AppError::Unauthorized("Webhook non signé.".into()).into());
-    }
+    // Kling and Gemini document optional signed callbacks, but this route is
+    // not registered as those provider endpoints. Auth stays the operator
+    // shared secret in `x-webhook-secret`. HMAC is not applied: this app has
+    // no provider signing secret, and inventing one would not match Kling or
+    // Veo. Compare in constant time and fail closed before parsing JSON.
+    authenticate_webhook(&state, &headers)?;
+
+    let payload: serde_json::Value = serde_json::from_slice(&body)
+        .map_err(|_| AppError::BadRequest("JSON webhook invalide.".into()))?;
 
     let event_id = payload
         .get("event_id")
         .or_else(|| payload.get("id"))
         .and_then(|v| v.as_str())
-        .unwrap_or("anonymous")
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| AppError::BadRequest("event_id manquant.".into()))?
         .to_string();
 
-    if let Some(external_id) = payload
-        .get("job_id")
-        .or_else(|| payload.get("task_id"))
-        .and_then(|v| v.as_str())
-    {
+    if let Some(external_id) = webhook_external_job_id(&payload) {
         if !is_server_issued_job_id(&provider, external_id) {
             return Err(AppError::BadRequest("Identifiant de tâche invalide.".into()).into());
         }
@@ -1061,6 +1193,90 @@ async fn webhook(
     let Some(token) = state.supabase.service_token() else {
         return Err(AppError::Other(anyhow::anyhow!("service token missing")).into());
     };
+
+    let stored = persist_webhook_event(&state, token, &provider, &event_id, &payload).await?;
+    if stored.already_processed {
+        return Ok(Json(json!({ "ok": true, "duplicate": true })));
+    }
+
+    // Live webhook_events currently uses processed_at as the completion
+    // marker. REST has no lock for an unfinished row, so processed_at is
+    // written only after the provider_jobs update succeeds. Concurrent
+    // retries of that unfinished event can still both apply.
+    let apply_payload = stored.payload.unwrap_or(payload);
+    if let Some(external_id) = webhook_external_job_id(&apply_payload) {
+        if !is_server_issued_job_id(&provider, external_id) {
+            return Err(AppError::BadRequest("Identifiant de tâche invalide.".into()).into());
+        }
+        apply_webhook_job_update(&state, token, &provider, external_id, &apply_payload).await?;
+    }
+
+    mark_webhook_processed(&state, token, &provider, &event_id, stored.status_column).await?;
+
+    Ok(Json(
+        json!({ "ok": true, "provider": provider, "event_id": event_id }),
+    ))
+}
+
+fn authenticate_webhook(state: &AppState, headers: &HeaderMap) -> Result<(), AppError> {
+    let Some(secret) = state
+        .config
+        .webhook_secret
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    else {
+        return Err(AppError::Unauthorized("Webhook non signé.".into()));
+    };
+    let provided = headers
+        .get("x-webhook-secret")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    if provided.is_empty() || !constant_time_eq(provided.as_bytes(), secret.as_bytes()) {
+        return Err(AppError::Unauthorized("Webhook non signé.".into()));
+    }
+    Ok(())
+}
+
+fn webhook_external_job_id(payload: &serde_json::Value) -> Option<&str> {
+    payload
+        .get("job_id")
+        .or_else(|| payload.get("task_id"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+}
+
+struct StoredWebhookEvent {
+    already_processed: bool,
+    payload: Option<serde_json::Value>,
+    status_column: bool,
+}
+
+fn webhook_event_is_processed(row: &serde_json::Value) -> bool {
+    let processed_at = row
+        .get("processed_at")
+        .and_then(|value| value.as_str())
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if processed_at.is_some() {
+        return true;
+    }
+    row.get("status").and_then(|value| value.as_str()) == Some("processed")
+}
+
+fn webhook_row_has_status_column(row: &serde_json::Value) -> bool {
+    row.get("status").is_some()
+}
+
+async fn persist_webhook_event(
+    state: &AppState,
+    token: &str,
+    provider: &str,
+    event_id: &str,
+    payload: &serde_json::Value,
+) -> Result<StoredWebhookEvent, AppError> {
+    // Omit status on insert so live tables without webhook_events.status still
+    // accept the row. When the additive column exists, the default is processing.
     let inserted = state
         .supabase
         .insert::<serde_json::Value>(
@@ -1073,42 +1289,154 @@ async fn webhook(
             }),
         )
         .await;
-    if inserted.is_err() {
-        return Ok(Json(json!({ "ok": true, "duplicate": true })));
-    }
-
-    if let Some(external_id) = payload
-        .get("job_id")
-        .or_else(|| payload.get("task_id"))
-        .and_then(|v| v.as_str())
-    {
-        if !is_server_issued_job_id(&provider, external_id) {
-            return Err(AppError::BadRequest("Identifiant de tâche invalide.".into()).into());
+    match inserted {
+        Ok(rows) => Ok(StoredWebhookEvent {
+            already_processed: false,
+            payload: Some(payload.clone()),
+            status_column: rows.first().is_some_and(webhook_row_has_status_column),
+        }),
+        Err(AppError::Conflict(_)) => {
+            let existing = load_webhook_event(state, token, provider, event_id).await?;
+            Ok(StoredWebhookEvent {
+                already_processed: webhook_event_is_processed(&existing),
+                payload: existing.get("payload").cloned(),
+                status_column: webhook_row_has_status_column(&existing),
+            })
         }
-        let status = webhook_status(payload.get("status").and_then(|v| v.as_str()));
-        let _ = state
-            .supabase
-            .update::<serde_json::Value>(
-                token,
-                "provider_jobs",
-                &eq("external_job_id", external_id),
-                json!({
-                    "status": status,
-                    "response_payload": payload,
-                    "last_checked_at": chrono::Utc::now()
-                }),
-            )
-            .await;
+        Err(_) => Err(AppError::Other(anyhow::anyhow!("webhook insert failed"))),
     }
+}
 
-    Ok(Json(
-        json!({ "ok": true, "provider": provider, "event_id": event_id }),
-    ))
+async fn load_webhook_event(
+    state: &AppState,
+    token: &str,
+    provider: &str,
+    event_id: &str,
+) -> Result<serde_json::Value, AppError> {
+    let rows: Vec<serde_json::Value> = state
+        .supabase
+        .select(
+            token,
+            "webhook_events",
+            &format!(
+                "{}&{}&{}",
+                select_all(),
+                eq("provider", provider),
+                eq("event_id", event_id)
+            ),
+        )
+        .await
+        .map_err(|_| AppError::Other(anyhow::anyhow!("webhook lookup failed")))?;
+    rows.into_iter()
+        .next()
+        .ok_or_else(|| AppError::Other(anyhow::anyhow!("webhook lookup failed")))
+}
+
+async fn apply_webhook_job_update(
+    state: &AppState,
+    token: &str,
+    provider: &str,
+    external_id: &str,
+    payload: &serde_json::Value,
+) -> Result<(), AppError> {
+    let status = webhook_status(payload.get("status").and_then(|v| v.as_str()));
+    if let Err(err) = state
+        .supabase
+        .update::<serde_json::Value>(
+            token,
+            "provider_jobs",
+            &format!(
+                "{}&{}",
+                eq("provider", provider),
+                eq("external_job_id", external_id)
+            ),
+            json!({
+                "status": status,
+                "response_payload": payload,
+                "last_checked_at": chrono::Utc::now()
+            }),
+        )
+        .await
+    {
+        tracing::error!("webhook provider_jobs update failed: {err:?}");
+        return Err(AppError::Other(anyhow::anyhow!("webhook update failed")));
+    }
+    Ok(())
+}
+
+async fn mark_webhook_processed(
+    state: &AppState,
+    token: &str,
+    provider: &str,
+    event_id: &str,
+    status_column: bool,
+) -> Result<(), AppError> {
+    let processed_at = chrono::Utc::now();
+    if status_column {
+        match patch_webhook_processed(
+            state,
+            token,
+            provider,
+            event_id,
+            json!({
+                "status": "processed",
+                "processed_at": processed_at
+            }),
+        )
+        .await
+        {
+            Ok(()) => return Ok(()),
+            Err(err) => {
+                tracing::warn!(
+                    "webhook status mark unavailable; recording processed_at only: {err:?}"
+                );
+            }
+        }
+    }
+    patch_webhook_processed(
+        state,
+        token,
+        provider,
+        event_id,
+        json!({ "processed_at": processed_at }),
+    )
+    .await
+}
+
+async fn patch_webhook_processed(
+    state: &AppState,
+    token: &str,
+    provider: &str,
+    event_id: &str,
+    body: serde_json::Value,
+) -> Result<(), AppError> {
+    let updated = state
+        .supabase
+        .update::<serde_json::Value>(
+            token,
+            "webhook_events",
+            &format!("{}&{}", eq("provider", provider), eq("event_id", event_id)),
+            body,
+        )
+        .await
+        .map_err(|err| {
+            tracing::error!("webhook processed mark failed: {err:?}");
+            AppError::Other(anyhow::anyhow!("webhook update failed"))
+        })?;
+    if updated.is_empty() {
+        return Err(AppError::Other(anyhow::anyhow!("webhook update failed")));
+    }
+    Ok(())
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct WorkspaceMember {
     workspace_id: Uuid,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct WorkspaceMemberRole {
+    role: String,
 }
 
 pub(crate) async fn workspace_for(
@@ -1241,6 +1569,27 @@ pub(crate) fn spawn_or_defer(
     });
 }
 
+fn bound_duration_seconds(seconds: i32) -> Result<i32, AppError> {
+    if !(8..=180).contains(&seconds) {
+        return Err(AppError::BadRequest(
+            "La durée doit être comprise entre 8 et 180 secondes.".into(),
+        ));
+    }
+    Ok(seconds)
+}
+
+fn reject_if_generation_running(generation: &Generation) -> Result<(), AppError> {
+    if !matches!(
+        generation.status.as_str(),
+        "completed" | "failed" | "cancelled"
+    ) {
+        return Err(AppError::Conflict(
+            "La génération est déjà en cours.".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn write_token<'a>(state: &'a AppState, user_token: &'a str) -> &'a str {
     state
         .supabase
@@ -1249,17 +1598,51 @@ fn write_token<'a>(state: &'a AppState, user_token: &'a str) -> &'a str {
         .unwrap_or(user_token)
 }
 
-async fn require_workspace_member(
+pub(crate) async fn require_workspace_editor(
     state: &AppState,
     token: &str,
     user_id: Uuid,
     workspace_id: Uuid,
 ) -> Result<(), AppError> {
-    let workspace = workspace_for(state, token, user_id).await?;
-    if workspace.id != workspace_id {
-        return Err(AppError::Forbidden("Workspace inaccessible.".into()));
+    let members: Vec<WorkspaceMemberRole> = state
+        .supabase
+        .select(
+            token,
+            "workspace_members",
+            &format!(
+                "{}&{}&{}",
+                select_all(),
+                eq("workspace_id", workspace_id),
+                eq("user_id", user_id)
+            ),
+        )
+        .await?;
+    if let Some(member) = members.into_iter().next() {
+        if member.role == "owner" || member.role == "editor" {
+            return Ok(());
+        }
+        return Err(AppError::Forbidden(
+            "Écriture réservée au propriétaire ou à un éditeur.".into(),
+        ));
     }
-    Ok(())
+    let workspaces: Vec<Workspace> = state
+        .supabase
+        .select(
+            token,
+            "workspaces",
+            &format!("{}&{}", select_all(), eq("id", workspace_id)),
+        )
+        .await?;
+    if workspaces
+        .into_iter()
+        .next()
+        .is_some_and(|workspace| workspace.owner_id == user_id)
+    {
+        return Ok(());
+    }
+    Err(AppError::Forbidden(
+        "Écriture réservée au propriétaire ou à un éditeur.".into(),
+    ))
 }
 
 fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {

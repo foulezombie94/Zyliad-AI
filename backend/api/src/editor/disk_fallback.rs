@@ -100,6 +100,26 @@ pub async fn read_job_value(config: &Config, id: Uuid) -> anyhow::Result<serde_j
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+pub async fn list_uploads(config: &Config) -> anyhow::Result<Vec<DiskUpload>> {
+    let dir = root(config).join("uploads");
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+    let mut uploads = Vec::new();
+    let mut entries = tokio::fs::read_dir(&dir).await?;
+    while let Some(entry) = entries.next_entry().await? {
+        if entry.path().extension().and_then(|ext| ext.to_str()) != Some("json") {
+            continue;
+        }
+        if let Ok(bytes) = tokio::fs::read(entry.path()).await {
+            if let Ok(upload) = serde_json::from_slice::<DiskUpload>(&bytes) {
+                uploads.push(upload);
+            }
+        }
+    }
+    Ok(uploads)
+}
+
 pub async fn list_jobs(config: &Config) -> anyhow::Result<Vec<EditorJobRow>> {
     let dir = root(config).join("jobs");
     if !dir.exists() {

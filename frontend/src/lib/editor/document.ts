@@ -1,4 +1,5 @@
 import { DEFAULT_STYLE } from "@/lib/editor/defaults";
+import { clampClipStart } from "@/lib/editor/timeline";
 import type { EditorDoc, SubtitleStyle, TimelineClip } from "@/lib/editor/types";
 
 const EDITOR_DRAFT_PREFIX = "zyliad-editor:";
@@ -13,9 +14,8 @@ export function isTicketUrl(url: string) {
   return /[?&]ticket=/.test(url);
 }
 
-function persistableUrl(url: string) {
-  if (!url || url.startsWith("blob:") || isTicketUrl(url)) return "";
-  return url;
+function persistableUrl() {
+  return "";
 }
 
 function finiteNumber(value: unknown, fallback: number) {
@@ -41,7 +41,7 @@ export function sanitizeSubtitleStyle(style: SubtitleStyle | undefined): Subtitl
 function sanitizeClip(clip: TimelineClip): TimelineClip {
   return {
     ...clip,
-    start: finiteNumber(clip.start, 0),
+    start: clampClipStart(finiteNumber(clip.start, 0)),
     inPoint: finiteNumber(clip.inPoint, 0),
     outPoint: finiteNumber(clip.outPoint, 3),
     speed: finiteNumber(clip.speed, 1),
@@ -64,7 +64,7 @@ export function sanitizeLoadedDoc(doc: EditorDoc): EditorDoc {
     ...doc,
     assets: (doc.assets ?? []).map((asset) => ({
       ...asset,
-      url: persistableUrl(asset.url ?? ""),
+      url: persistableUrl(),
     })),
     tracks: (doc.tracks ?? []).map((track) => ({
       ...track,
@@ -79,7 +79,7 @@ export function persistableDoc(doc: EditorDoc): EditorDoc {
     ...sanitized,
     assets: sanitized.assets.map((asset) => ({
       ...asset,
-      url: persistableUrl(asset.url),
+      url: persistableUrl(),
     })),
   };
 }

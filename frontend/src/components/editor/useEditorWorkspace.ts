@@ -6,11 +6,11 @@ import { api } from "@/lib/api";
 import { apiWhenReady } from "@/lib/apiWhenReady";
 import { assetPlaybackUrl, editorSignedUrl, editorUploadPaths, mediaDuration, revokeAuthorizedBlobUrls, uploadEditorFile } from "@/lib/editor/api";
 import { AUDIO_MAX_BYTES, defaultClip, emptyDoc, uid } from "@/lib/editor/defaults";
-import { cloneDoc, isTicketUrl, persistableDoc, sanitizeLoadedDoc, storageKey } from "@/lib/editor/document";
+import { cloneDoc, persistableDoc, sanitizeLoadedDoc, storageKey } from "@/lib/editor/document";
 import { toExportTimeline } from "@/lib/editor/exportPayload";
 import { cssFilter, fadeOpacity } from "@/lib/editor/preview";
-import { parseSrt } from "@/lib/editor/srt";
-import { audioClipsAt, clipDuration, clipEnd, findAsset, findClip, snapTime, splitClip, subtitleAt, timelineDuration, visualAt } from "@/lib/editor/timeline";
+import { parseSrt, SRT_MAX_BYTES } from "@/lib/editor/srt";
+import { audioClipsAt, clampClipStart, clipDuration, clipEnd, findAsset, findClip, snapTime, splitClip, subtitleAt, timelineDuration, visualAt } from "@/lib/editor/timeline";
 import { waveformPeaks } from "@/lib/editor/waveform";
 import type { EditorDoc, ExportJob, MediaAsset, MobilePane, SaveState, TimelineClip, TrackKind, TransitionKind } from "@/lib/editor/types";
 import { currentUserId } from "@/lib/sessionUser";
@@ -118,13 +118,12 @@ export function useEditorWorkspace() {
   const restoreUrls = useCallback(async (saved: EditorDoc) => {
     const assets = await Promise.all(
       saved.assets.map(async (asset) => {
-        if (asset.url && !isTicketUrl(asset.url)) return asset;
         if (asset.assetId) return { ...asset, url: await assetPlaybackUrl(asset.assetId) };
         if (asset.uploadId) {
           const paths = editorUploadPaths(asset.uploadId);
           return { ...asset, url: await editorSignedUrl(paths.url, paths.file) };
         }
-        return asset;
+        return { ...asset, url: "" };
       }),
     );
     return { ...saved, assets };
@@ -408,7 +407,7 @@ export function useEditorWorkspace() {
     if (!track || track.locked || !trackAccepts(kind, asset)) return;
     const clip = defaultClip({
       assetId: asset.id,
-      start: Math.max(0, start),
+      start: clampClipStart(start),
       inPoint: 0,
       outPoint: Math.max(0.4, asset.duration),
       volume: kind === "music" ? 0.28 : 1,
@@ -479,7 +478,15 @@ export function useEditorWorkspace() {
   }
 
   async function importSrt(file: File) {
+    if (file.size > SRT_MAX_BYTES) {
+      setError(isEn ? "Subtitle files must be 256 KB or less." : "Le fichier SRT ne doit pas dépasser 256 Ko.");
+      return;
+    }
     const text = await file.text();
+    if (text.length > SRT_MAX_BYTES) {
+      setError(isEn ? "Subtitle files must be 256 KB or less." : "Le fichier SRT ne doit pas dépasser 256 Ko.");
+      return;
+    }
     const clips = parseSrt(text);
     if (clips.length === 0) {
       setError(isEn ? "No subtitle cues found." : "Aucun sous-titre trouvé.");
@@ -572,7 +579,7 @@ export function useEditorWorkspace() {
     if (!found) return;
     if (drag.mode === "move") {
       const next = snapTime(docRef.current, drag.start + delta, playhead, magnet);
-      updateClip(drag.clipId, { start: next }, false);
+      updateClip(drag.clipId, { start: clampClipStart(next) }, false);
     } else if (drag.mode === "in") {
       const inPoint = Math.min(found.clip.outPoint - 0.12, Math.max(0, drag.inPoint + delta * found.clip.speed));
       const start = drag.start + (inPoint - drag.inPoint) / found.clip.speed;

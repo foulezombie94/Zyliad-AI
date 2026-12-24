@@ -1,6 +1,6 @@
 use crate::editor::disk_fallback as editor_disk;
 use crate::editor::validate::{sanitize_key, validate_document};
-use crate::routes::{auth, workspace_for, ApiError};
+use crate::routes::{auth, require_workspace_editor, workspace_for, ApiError};
 use crate::state::AppState;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
@@ -24,6 +24,7 @@ pub async fn save_document(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let workspace = workspace_for(&state, &token, user.id).await?;
+    require_workspace_editor(&state, &token, user.id, workspace.id).await?;
     let write_token = state
         .supabase
         .service_token()

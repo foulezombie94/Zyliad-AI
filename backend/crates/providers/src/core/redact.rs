@@ -42,7 +42,8 @@ mod tests {
         assert!(!redacted.contains("super-secret"));
         assert!(!redacted.contains("key="));
         assert!(redacted.contains("?[redacted]"));
-        assert!(redacted.contains("https://generativelanguage.googleapis.com/v1beta/models/x:generateContent"));
+        assert!(redacted
+            .contains("https://generativelanguage.googleapis.com/v1beta/models/x:generateContent"));
     }
 
     #[test]

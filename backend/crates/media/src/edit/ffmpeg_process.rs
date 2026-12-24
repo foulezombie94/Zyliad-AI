@@ -2,10 +2,12 @@ use std::path::Path;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::Mutex;
+
+const FFPROBE_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub(crate) async fn pick_encoder(ffmpeg: &str) -> String {
     static CACHED: Mutex<Option<String>> = Mutex::const_new(None);
@@ -49,8 +51,10 @@ pub(crate) async fn probe_has_audio(ffmpeg: &str, path: &Path) -> bool {
     } else {
         "ffprobe".into()
     };
-    let output = Command::new(ffprobe)
+    let mut child = match Command::new(ffprobe)
         .args([
+            "-protocol_whitelist",
+            "file",
             "-v",
             "error",
             "-select_streams",
@@ -63,9 +67,34 @@ pub(crate) async fn probe_has_audio(ffmpeg: &str, path: &Path) -> bool {
         ])
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .output()
-        .await;
-    matches!(output, Ok(result) if String::from_utf8_lossy(&result.stdout).contains("audio"))
+        .kill_on_drop(true)
+        .spawn()
+    {
+        Ok(child) => child,
+        Err(_) => return false,
+    };
+    let mut stdout = child.stdout.take();
+    let stdout_task = tokio::spawn(async move {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stdout.take() {
+            let _ = pipe.read_to_end(&mut buf).await;
+        }
+        buf
+    });
+    let status = match tokio::time::timeout(FFPROBE_TIMEOUT, child.wait()).await {
+        Ok(Ok(status)) => status,
+        Ok(Err(_)) => return false,
+        Err(_) => {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+            return false;
+        }
+    };
+    if !status.success() {
+        return false;
+    }
+    let stdout = stdout_task.await.unwrap_or_default();
+    String::from_utf8_lossy(&stdout).contains("audio")
 }
 
 async fn encoder_works(ffmpeg: &str, encoder: &str) -> bool {
@@ -98,6 +127,7 @@ pub(crate) async fn run_ffmpeg_progress(
 ) -> anyhow::Result<()> {
     let started = Instant::now();
     let mut child = Command::new(ffmpeg)
+        .args(["-protocol_whitelist", "file"])
         .args(args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -172,7 +202,8 @@ pub(crate) async fn run_ffmpeg_progress(
                     let status = status?;
                     if !status.success() {
                         let err = stderr_buf.lock().await.clone();
-                        anyhow::bail!("ffmpeg export failed: {err}");
+                        tracing::error!("ffmpeg export failed: {err}");
+                        anyhow::bail!("Export impossible.");
                     }
                     return Ok(());
                 }
@@ -186,7 +217,8 @@ pub(crate) async fn run_ffmpeg_progress(
     }
     if !status.success() {
         let err = stderr_buf.lock().await.clone();
-        anyhow::bail!("ffmpeg export failed: {err}");
+        tracing::error!("ffmpeg export failed: {err}");
+        anyhow::bail!("Export impossible.");
     }
     Ok(())
 }

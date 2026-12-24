@@ -2,7 +2,7 @@
 
 import { Copy, Eye, EyeOff, Lock, Magnet, Scissors, Trash2, Unlock, Volume2, VolumeX, ZoomIn } from "lucide-react";
 import { EditorWaveformCanvas } from "@/components/editor/EditorWaveformCanvas";
-import { clipDuration, findAsset, snapTime } from "@/lib/editor/timeline";
+import { clipDuration, findAsset, MAX_TIMELINE_TICKS, snapTime } from "@/lib/editor/timeline";
 import { cn } from "@/lib/utils";
 import type { EditorController } from "@/components/editor/editorController";
 
@@ -43,7 +43,7 @@ export function EditorTimeline({ editor }: { editor: EditorController }) {
         >
           <div className="relative" style={{ width: timelineWidth }}>
             <div className="mb-1 ml-[92px] h-5 border-b border-[#e5e7eb]">
-              {Array.from({ length: Math.ceil(duration) + 1 }).map((_, second) => (
+              {Array.from({ length: Math.min(MAX_TIMELINE_TICKS, Math.ceil(duration) + 1) }).map((_, second) => (
                 <span key={second} className="absolute font-mono text-[9px] text-[#9ca3af]" style={{ left: 92 + second * zoom }}>{second}s</span>
               ))}
             </div>

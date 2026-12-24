@@ -10,7 +10,7 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
-use zyliad_core::credits::reserve;
+use zyliad_core::credits::{refund_reservation, reserve};
 use zyliad_core::error::AppError;
 use zyliad_core::models::{
     AttachSeriesCharacterRequest, Character, CreateEpisodeRequest, CreateSeriesRequest, Episode,
@@ -23,7 +23,9 @@ use zyliad_providers::llm::LlmRequest;
 use zyliad_providers::ProviderRegistry;
 use zyliad_story::build_package_with_theme;
 
-use crate::routes::{auth, enqueue_job, spawn_or_defer, workspace_for, ApiError, JobKind};
+use crate::routes::{
+    auth, enqueue_job, require_workspace_editor, spawn_or_defer, workspace_for, ApiError, JobKind,
+};
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
@@ -120,6 +122,7 @@ pub async fn create_series(
         _ => "vertical",
     };
     let workspace = workspace_for(&state, &token, user.id).await?;
+    require_workspace_editor(&state, &token, user.id, workspace.id).await?;
     let rows: Vec<Series> = state
         .supabase
         .insert(
@@ -165,7 +168,7 @@ pub async fn get_series(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<SeriesDetail>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
     let series = load_series(&state, &token, id).await?;
     let links: Vec<SeriesCharacterLink> = state
         .supabase
@@ -197,7 +200,7 @@ pub async fn get_series(
             &format!("{}&{}&order=number.asc", select_all(), eq("series_id", id)),
         )
         .await?;
-    let memory = load_memory(&state, &token, &series).await?;
+    let memory = load_memory(&state, &token, user.id, &series).await?;
     Ok(Json(SeriesDetail {
         series,
         characters,
@@ -212,8 +215,9 @@ pub async fn patch_series(
     Path(id): Path<Uuid>,
     Json(body): Json<PatchSeriesRequest>,
 ) -> Result<Json<Series>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
-    let _ = load_series(&state, &token, id).await?;
+    let (token, user) = auth(&state, &headers).await?;
+    let series = load_series(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, series.workspace_id).await?;
     let mut patch = json!({ "updated_at": chrono::Utc::now() });
     if let Some(title) = body.title {
         patch["title"] = json!(bound_series_title(title.trim())?);
@@ -260,6 +264,7 @@ pub async fn attach_character(
 ) -> Result<Json<Character>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let series = load_series(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, series.workspace_id).await?;
     let character = if let Some(character_id) = body.character_id {
         let rows: Vec<Character> = state
             .supabase
@@ -269,11 +274,18 @@ pub async fn attach_character(
                 &format!("{}&{}", select_all(), eq("id", character_id)),
             )
             .await?;
-        rows.into_iter()
+        let character = rows
+            .into_iter()
             .next()
-            .ok_or_else(|| AppError::NotFound("Personnage introuvable".into()))?
+            .ok_or_else(|| AppError::NotFound("Personnage introuvable".into()))?;
+        require_same_workspace(series.workspace_id, character.workspace_id)?;
+        character
     } else {
-        let workspace = workspace_for(&state, &token, user.id).await?;
+        if body.generate_portrait != Some(false) && !state.tickets.allow_portrait(user.id).await {
+            return Err(
+                AppError::Conflict("Trop de portraits. Réessaie dans une minute.".into()).into(),
+            );
+        }
         let request = zyliad_core::models::CreateCharacterRequest {
             name: body.name.clone().unwrap_or_default(),
             appearance: body.appearance.clone(),
@@ -289,15 +301,18 @@ pub async fn attach_character(
             generate_portrait: body.generate_portrait.or(Some(true)),
         };
         let created =
-            crate::characters::insert_character(&state, &token, workspace.id, &request).await?;
+            crate::characters::insert_character(&state, &token, series.workspace_id, &request)
+                .await?;
         let bg_state = state.clone();
         let bg_token = token.clone();
+        let bg_user_id = user.id;
         let bg_character = created.clone();
         let bg_request = request.clone();
         tokio::spawn(async move {
             if let Err(err) = crate::characters::finalize_portrait(
                 &bg_state,
                 &bg_token,
+                bg_user_id,
                 bg_character,
                 &bg_request,
             )
@@ -329,8 +344,9 @@ pub async fn detach_character(
     headers: HeaderMap,
     Path((id, character_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<Value>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
-    let _ = load_series(&state, &token, id).await?;
+    let (token, user) = auth(&state, &headers).await?;
+    let series = load_series(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, series.workspace_id).await?;
     let _: Vec<SeriesCharacterLink> = state
         .supabase
         .delete(
@@ -354,6 +370,7 @@ pub async fn create_episode(
 ) -> Result<Json<Episode>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let series = load_series(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, series.workspace_id).await?;
     let prompt = validate_prompt(&body.prompt)?;
     let episodes: Vec<Episode> = state
         .supabase
@@ -371,6 +388,7 @@ pub async fn create_episode(
         .title
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| format!("Épisode {number}"));
+    let title = bound_text(title.trim(), MAX_EPISODE_TITLE, "Le titre de l'épisode")?;
     let rows: Vec<Episode> = state
         .supabase
         .insert(
@@ -431,20 +449,26 @@ pub async fn patch_episode(
     Path((id, episode_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<PatchEpisodeRequest>,
 ) -> Result<Json<Episode>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
+    let series = load_series(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, series.workspace_id).await?;
     let _ = load_episode(&state, &token, id, episode_id).await?;
     let mut patch = json!({ "updated_at": chrono::Utc::now() });
     if let Some(title) = body.title {
-        patch["title"] = json!(title);
+        patch["title"] = json!(bound_text(
+            title.trim(),
+            MAX_EPISODE_TITLE,
+            "Le titre de l'épisode"
+        )?);
     }
     if let Some(prompt) = body.prompt {
         patch["prompt"] = json!(validate_prompt(&prompt)?);
     }
     if let Some(script) = body.script {
-        patch["script"] = json!(script);
+        patch["script"] = json!(bound_text(&script, MAX_SCRIPT, "Le script")?);
     }
     if let Some(summary) = body.summary {
-        patch["summary"] = json!(summary);
+        patch["summary"] = json!(bound_text(&summary, MAX_SUMMARY, "Le résumé")?);
     }
     let rows: Vec<Episode> = state
         .supabase
@@ -462,15 +486,17 @@ pub async fn preview_episode(
     Path((id, episode_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<EpisodeDetail>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
+    let series = load_series(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, series.workspace_id).await?;
     if !state.tickets.allow_preview(user.id).await {
         return Err(AppError::Conflict(
             "Trop de prévisualisations. Réessaie dans une minute.".into(),
         )
         .into());
     }
-    let series = load_series(&state, &token, id).await?;
     let episode = load_episode(&state, &token, id, episode_id).await?;
-    let context = validate_series_context(&series_context(&state, &token, &series).await?)?;
+    let context =
+        validate_series_context(&series_context(&state, &token, user.id, &series).await?)?;
     let prompt = format!(
         "{}\n{}\nContexte série :\n{context}",
         episode.prompt,
@@ -540,6 +566,7 @@ pub async fn preview_episode(
     remember_episode(
         &state,
         &token,
+        user.id,
         &series,
         &episode,
         &summary,
@@ -557,6 +584,12 @@ pub async fn generate_episode(
 ) -> Result<Json<Generation>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let series = load_series(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, series.workspace_id).await?;
+    if !state.tickets.allow_media_job(user.id).await {
+        return Err(
+            AppError::Conflict("Trop de générations. Réessaie dans une minute.".into()).into(),
+        );
+    }
     let settings = body.map(|Json(value)| value);
     let image_model = normalize_image_model(
         settings
@@ -589,7 +622,8 @@ pub async fn generate_episode(
         episode = load_episode(&state, &token, id, episode_id).await?;
     }
     let write_token = write_token(&state, &token);
-    let context = validate_series_context(&series_context(&state, &token, &series).await?)?;
+    let context =
+        validate_series_context(&series_context(&state, &token, user.id, &series).await?)?;
     let production_prompt = format!(
         "{}\n{}\nContexte série :\n{context}\nScript:\n{}",
         episode.prompt,
@@ -631,7 +665,7 @@ pub async fn generate_episode(
                 "progress_total": 12,
                 "prompt": project.prompt,
                 "estimated_credits": 24,
-                "reserved_credits": 24,
+                "reserved_credits": 0,
                 "production_plan": {
                     "image_model": image_model,
                     "video_model": video_model,
@@ -641,7 +675,7 @@ pub async fn generate_episode(
             }),
         )
         .await?;
-    let generation = generations
+    let mut generation = generations
         .into_iter()
         .next()
         .ok_or_else(|| AppError::Other(anyhow::anyhow!("generation insert failed")))?;
@@ -662,6 +696,66 @@ pub async fn generate_episode(
         )
         .await;
         return Err(err.into());
+    }
+    match state
+        .supabase
+        .update::<Generation>(
+            write_token,
+            "generations",
+            &eq("id", generation.id),
+            json!({ "reserved_credits": 24 }),
+        )
+        .await
+    {
+        Ok(rows) => {
+            if let Some(row) = rows.into_iter().next() {
+                generation = row;
+            } else {
+                generation.reserved_credits = Some(24.0);
+            }
+        }
+        Err(err) => {
+            let _ = refund_reservation(
+                &state.supabase,
+                write_token,
+                series.workspace_id,
+                generation.id,
+                24.0,
+            )
+            .await;
+            let _ = zyliad_media::pipeline::fail_generation(
+                &state.supabase,
+                write_token,
+                generation.id,
+                "Réservation de crédits impossible.",
+            )
+            .await;
+            return Err(err.into());
+        }
+    }
+    if let Ok(rows) = state
+        .supabase
+        .select::<Generation>(
+            write_token,
+            "generations",
+            &format!("{}&{}", select_all(), eq("id", generation.id)),
+        )
+        .await
+    {
+        if let Some(latest) = rows.into_iter().next() {
+            generation = latest;
+            if matches!(generation.status.as_str(), "cancelled" | "failed") {
+                let _ = refund_reservation(
+                    &state.supabase,
+                    write_token,
+                    series.workspace_id,
+                    generation.id,
+                    24.0,
+                )
+                .await;
+                return Ok(Json(generation));
+            }
+        }
     }
     let _ = state
         .supabase
@@ -704,7 +798,8 @@ pub async fn episode_ideas(
         .into());
     }
     let series = load_series(&state, &token, id).await?;
-    let context = validate_series_context(&series_context(&state, &token, &series).await?)?;
+    let context =
+        validate_series_context(&series_context(&state, &token, user.id, &series).await?)?;
     let providers = ProviderRegistry::from_config(&state.config);
     let ideas = match providers
         .llm
@@ -747,26 +842,32 @@ pub async fn patch_memory(
     Path(id): Path<Uuid>,
     Json(body): Json<PatchSeriesMemoryRequest>,
 ) -> Result<Json<SeriesMemory>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
     let series = load_series(&state, &token, id).await?;
-    let _ = load_memory(&state, &token, &series).await?;
+    require_workspace_editor(&state, &token, user.id, series.workspace_id).await?;
+    let _ = load_memory(&state, &token, user.id, &series).await?;
     let mut patch = json!({ "updated_at": chrono::Utc::now() });
     if let Some(summary) = body.summary {
         patch["summary"] = json!(bound_text(&summary, MAX_SUMMARY, "Le résumé")?);
     }
     if let Some(events) = body.events {
+        bound_memory_json(&events, "Les événements")?;
         patch["events"] = events;
     }
     if let Some(relationships) = body.relationships {
+        bound_memory_json(&relationships, "Les relations")?;
         patch["relationships"] = relationships;
     }
     if let Some(locations) = body.locations {
+        bound_memory_json(&locations, "Les lieux")?;
         patch["locations"] = locations;
     }
     if let Some(unresolved) = body.unresolved {
+        bound_memory_json(&unresolved, "Les intrigues ouvertes")?;
         patch["unresolved"] = unresolved;
     }
     if let Some(character_arcs) = body.character_arcs {
+        bound_memory_json(&character_arcs, "Les arcs personnages")?;
         patch["character_arcs"] = character_arcs;
     }
     let rows: Vec<SeriesMemory> = state
@@ -820,6 +921,7 @@ async fn load_episode(
 async fn load_memory(
     state: &AppState,
     token: &str,
+    user_id: Uuid,
     series: &Series,
 ) -> Result<SeriesMemory, AppError> {
     let rows: Vec<SeriesMemory> = state
@@ -832,6 +934,22 @@ async fn load_memory(
         .await?;
     if let Some(memory) = rows.into_iter().next() {
         return Ok(memory);
+    }
+    if require_workspace_editor(state, token, user_id, series.workspace_id)
+        .await
+        .is_err()
+    {
+        return Ok(SeriesMemory {
+            series_id: series.id,
+            workspace_id: series.workspace_id,
+            summary: series.logline.clone(),
+            events: json!([]),
+            relationships: json!([]),
+            locations: json!([]),
+            unresolved: json!([]),
+            character_arcs: json!([]),
+            updated_at: chrono::Utc::now(),
+        });
     }
     let created: Vec<SeriesMemory> = state
         .supabase
@@ -854,6 +972,7 @@ async fn load_memory(
 async fn series_context(
     state: &AppState,
     token: &str,
+    user_id: Uuid,
     series: &Series,
 ) -> Result<String, AppError> {
     let detail_links: Vec<SeriesCharacterLink> = state
@@ -919,7 +1038,7 @@ async fn series_context(
         .map(|episode| format!("E{} {}: {}", episode.number, episode.title, episode.summary))
         .collect::<Vec<_>>()
         .join(" | ");
-    let memory = load_memory(state, token, series).await?;
+    let memory = load_memory(state, token, user_id, series).await?;
     Ok(format!(
         "Série: {}\nUnivers: {}\nStyle: {}\nPersonnages: {}\nMémoire: {}\nÉvénements: {}\nRelations: {}\nLieux: {}\nIntrigues ouvertes: {}\nÉpisodes précédents: {}",
         series.title,
@@ -938,12 +1057,13 @@ async fn series_context(
 async fn remember_episode(
     state: &AppState,
     token: &str,
+    user_id: Uuid,
     series: &Series,
     episode: &Episode,
     summary: &str,
     conflict: &str,
 ) -> Result<(), AppError> {
-    let memory = load_memory(state, token, series).await?;
+    let memory = load_memory(state, token, user_id, series).await?;
     let mut events = memory.events.as_array().cloned().unwrap_or_default();
     events.push(json!({
         "episode": episode.number,
@@ -1003,6 +1123,10 @@ const MAX_TITLE: usize = 120;
 const MAX_LOGLINE: usize = 2000;
 const MAX_CUSTOM_STYLE: usize = 2000;
 const MAX_SUMMARY: usize = 4000;
+const MAX_EPISODE_TITLE: usize = 120;
+const MAX_SCRIPT: usize = 20000;
+const MAX_MEMORY_JSON_BYTES: usize = 32_768;
+const MAX_MEMORY_JSON_DEPTH: usize = 8;
 
 fn write_token<'a>(state: &'a AppState, user_token: &'a str) -> &'a str {
     state
@@ -1039,6 +1163,30 @@ fn bound_text(value: &str, max: usize, label: &str) -> Result<String, AppError> 
         )));
     }
     Ok(value.to_string())
+}
+
+fn bound_memory_json(value: &Value, label: &str) -> Result<(), AppError> {
+    let encoded = serde_json::to_vec(value)
+        .map_err(|_| AppError::BadRequest(format!("{label} sont invalides.")))?;
+    if encoded.len() > MAX_MEMORY_JSON_BYTES {
+        return Err(AppError::BadRequest(format!(
+            "{label} dépassent la taille autorisée."
+        )));
+    }
+    if json_depth(value) > MAX_MEMORY_JSON_DEPTH {
+        return Err(AppError::BadRequest(format!(
+            "{label} sont trop imbriqués."
+        )));
+    }
+    Ok(())
+}
+
+fn json_depth(value: &Value) -> usize {
+    match value {
+        Value::Array(items) => 1 + items.iter().map(json_depth).max().unwrap_or(0),
+        Value::Object(map) => 1 + map.values().map(json_depth).max().unwrap_or(0),
+        _ => 0,
+    }
 }
 
 fn truncate_chars(value: &str, max: usize) -> String {
@@ -1097,6 +1245,18 @@ fn validate_series_context(context: &str) -> Result<String, AppError> {
     }
 }
 
+fn require_same_workspace(
+    series_workspace_id: Uuid,
+    character_workspace_id: Uuid,
+) -> Result<(), AppError> {
+    if series_workspace_id != character_workspace_id {
+        return Err(AppError::Forbidden(
+            "Le personnage n'appartient pas au workspace de la série.".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn normalize_theme(theme: Option<&str>) -> &'static str {
     match theme.unwrap_or("realistic") {
         "fruit" => "fruit",
@@ -1111,5 +1271,26 @@ fn normalize_theme(theme: Option<&str>) -> &'static str {
         "explainer" => "explainer",
         "custom" => "custom",
         _ => "realistic",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::require_same_workspace;
+    use uuid::Uuid;
+    use zyliad_core::error::AppError;
+
+    #[test]
+    fn attach_allows_same_workspace() {
+        let workspace_id = Uuid::nil();
+        assert!(require_same_workspace(workspace_id, workspace_id).is_ok());
+    }
+
+    #[test]
+    fn attach_rejects_cross_workspace_character() {
+        let series_workspace = Uuid::from_u128(1);
+        let character_workspace = Uuid::from_u128(2);
+        let err = require_same_workspace(series_workspace, character_workspace).unwrap_err();
+        assert!(matches!(err, AppError::Forbidden(_)));
     }
 }

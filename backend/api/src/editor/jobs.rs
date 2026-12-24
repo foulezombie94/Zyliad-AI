@@ -25,16 +25,21 @@ pub(crate) async fn spawn_disk_job(state: Arc<AppState>, token: String, mut job:
         job.attempts += 1;
         let _ = editor_disk::write_job(&state.config, &job).await;
         let cancel = state.editor.cancel_flag(job.id);
-        let result = run_persisted_job(
-            &state.config,
-            &state.supabase,
-            state.editor.runtime.as_ref(),
-            &token,
-            &job,
-            cancel.clone(),
-            Arc::new(|_, _| {}),
-        )
-        .await;
+        let result = match authorize_disk_export_job(&state, &token, &job).await {
+            Ok(()) => {
+                run_persisted_job(
+                    &state.config,
+                    &state.supabase,
+                    state.editor.runtime.as_ref(),
+                    &token,
+                    &job,
+                    cancel.clone(),
+                    Arc::new(|_, _| {}),
+                )
+                .await
+            }
+            Err(err) => Err(err),
+        };
         match result {
             Ok((output_path, asset_id, duration, elapsed)) => {
                 job.status = "completed".into();
@@ -62,6 +67,71 @@ pub(crate) async fn spawn_disk_job(state: Arc<AppState>, token: String, mut job:
         let _ = editor_disk::write_job(&state.config, &job).await;
         state.editor.local_running.lock().await.remove(&job.id);
     });
+}
+
+async fn authorize_disk_export_job(
+    state: &AppState,
+    token: &str,
+    job: &EditorJobRow,
+) -> anyhow::Result<()> {
+    let members: Vec<serde_json::Value> = state
+        .supabase
+        .select(
+            token,
+            "workspace_members",
+            &format!(
+                "select=workspace_id,user_id&{}&{}",
+                eq("workspace_id", job.workspace_id),
+                eq("user_id", job.user_id)
+            ),
+        )
+        .await
+        .map_err(|err| anyhow::anyhow!("export job relation: {err}"))?;
+    let user_is_member = members.iter().any(|row| {
+        row.get("workspace_id").and_then(|value| value.as_str())
+            == Some(&job.workspace_id.to_string())
+            && row.get("user_id").and_then(|value| value.as_str()) == Some(&job.user_id.to_string())
+    });
+    if !user_is_member {
+        anyhow::bail!("export job relation: user is not a workspace member");
+    }
+    if let Some(generation_id) = job.generation_id {
+        let generations: Vec<zyliad_core::models::Generation> = state
+            .supabase
+            .select(
+                token,
+                "generations",
+                &format!("{}&{}", select_all(), eq("id", generation_id)),
+            )
+            .await
+            .map_err(|err| anyhow::anyhow!("export job relation: {err}"))?;
+        let generation = generations
+            .into_iter()
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("export job relation: generation not found"))?;
+        if generation.workspace_id != job.workspace_id {
+            anyhow::bail!("export job relation: generation workspace mismatch");
+        }
+    }
+    if let Some(project_id) = job.project_id {
+        let projects: Vec<zyliad_core::models::Project> = state
+            .supabase
+            .select(
+                token,
+                "projects",
+                &format!("{}&{}", select_all(), eq("id", project_id)),
+            )
+            .await
+            .map_err(|err| anyhow::anyhow!("export job relation: {err}"))?;
+        let project = projects
+            .into_iter()
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("export job relation: project not found"))?;
+        if project.workspace_id != job.workspace_id {
+            anyhow::bail!("export job relation: project workspace mismatch");
+        }
+    }
+    Ok(())
 }
 
 pub(crate) async fn load_owned_job(
@@ -164,6 +234,18 @@ pub(crate) async fn reclaim_stale_jobs_for_user(state: &AppState, _token: &str, 
 #[cfg(test)]
 mod tests {
     use super::{lock_is_stale, STALE_LOCK_MINUTES};
+    use uuid::Uuid;
+
+    fn disk_export_relations_ok(
+        user_is_member: bool,
+        generation_workspace: Option<Uuid>,
+        project_workspace: Option<Uuid>,
+        job_workspace: Uuid,
+    ) -> bool {
+        user_is_member
+            && generation_workspace.is_none_or(|workspace| workspace == job_workspace)
+            && project_workspace.is_none_or(|workspace| workspace == job_workspace)
+    }
 
     #[test]
     fn editor_stale_lock_matches_claim_sql() {
@@ -173,5 +255,35 @@ mod tests {
         assert!(!lock_is_stale(Some(&fresh), None));
         assert!(lock_is_stale(Some(&stale), None));
         assert!(!lock_is_stale(None, None));
+    }
+
+    #[test]
+    fn disk_export_requires_workspace_user_generation_relations() {
+        let workspace = Uuid::from_u128(1);
+        let other = Uuid::from_u128(2);
+        assert!(disk_export_relations_ok(
+            true,
+            Some(workspace),
+            Some(workspace),
+            workspace
+        ));
+        assert!(!disk_export_relations_ok(
+            false,
+            Some(workspace),
+            None,
+            workspace
+        ));
+        assert!(!disk_export_relations_ok(
+            true,
+            Some(other),
+            None,
+            workspace
+        ));
+        assert!(!disk_export_relations_ok(
+            true,
+            None,
+            Some(other),
+            workspace
+        ));
     }
 }

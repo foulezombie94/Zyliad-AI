@@ -5,8 +5,11 @@
 use serde_json::json;
 use uuid::Uuid;
 use zyliad_core::config::Config;
-use zyliad_core::credits::{capture, refund_reservation};
-use zyliad_core::models::{Asset, Generation, Project};
+use zyliad_core::credits::{
+    capture, ledger_reserved_amount, refund_reservation, resolve_capture_reserved,
+    resolve_refund_amount,
+};
+use zyliad_core::models::{Asset, CreditEntry, Generation, Project};
 use zyliad_core::supabase::{eq, patch_status, select_all, Supabase};
 use zyliad_providers::image::ImageRequest;
 use zyliad_providers::lipsync::LipSyncRequest;
@@ -469,6 +472,10 @@ async fn assemble_export(
     voices: &[std::path::PathBuf],
     duration_seconds: i32,
 ) -> anyhow::Result<()> {
+    if generation_cancelled_or_refunded(supabase, token, generation.id).await? {
+        tracing::info!(generation_id = %generation.id, "skip assemble: cancelled or refunded");
+        return Ok(());
+    }
     update(
         supabase,
         token,
@@ -552,25 +559,41 @@ async fn assemble_export(
         )
         .await;
 
-    supabase
-        .update::<serde_json::Value>(
+    if generation_cancelled_or_refunded(supabase, token, generation.id).await? {
+        tracing::info!(generation_id = %generation.id, "skip complete: cancelled or refunded");
+        return Ok(());
+    }
+
+    let completed_rows: Vec<serde_json::Value> = supabase
+        .update(
             token,
             "generations",
-            &eq("id", generation.id),
+            &format!(
+                "{}&status=not.in.(cancelled,failed)",
+                eq("id", generation.id)
+            ),
             json!({
                 "status": "completed",
                 "current_step": "Vidéo prête",
                 "progress_completed": TOTAL_STEPS,
                 "progress_total": TOTAL_STEPS,
                 "output_asset_id": asset_id,
-                "actual_credits": generation.reserved_credits.unwrap_or(24.0),
+                "actual_credits": reserved_hold(supabase, token, generation).await,
                 "completed_at": chrono::Utc::now()
             }),
         )
         .await
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
-    let reserved = generation.reserved_credits.unwrap_or(24.0);
+    if completed_rows.is_empty()
+        || generation_cancelled_or_refunded(supabase, token, generation.id).await?
+        || has_reservation_refund(supabase, token, generation.id).await
+    {
+        tracing::info!(generation_id = %generation.id, "skip capture: cancelled or refunded");
+        return Ok(());
+    }
+
+    let reserved = reserved_hold(supabase, token, generation).await;
     let _ = capture(
         supabase,
         token,
@@ -611,12 +634,14 @@ async fn assemble_export(
 }
 
 pub async fn fail_generation(supabase: &Supabase, token: &str, generation_id: Uuid, message: &str) {
-    let generation = load_generation(supabase, token, generation_id).await.ok();
     let _ = supabase
         .update::<serde_json::Value>(
             token,
             "generations",
-            &eq("id", generation_id),
+            &format!(
+                "{}&status=not.in.(cancelled,completed,failed)",
+                eq("id", generation_id)
+            ),
             json!({
                 "status": "failed",
                 "error_message": message,
@@ -624,36 +649,30 @@ pub async fn fail_generation(supabase: &Supabase, token: &str, generation_id: Uu
             }),
         )
         .await;
-    if let Some(generation) = generation {
-        if generation.status != "completed" {
-            let reserved = generation.reserved_credits.unwrap_or(24.0);
-            let _ = refund_reservation(
-                supabase,
-                token,
-                generation.workspace_id,
-                generation.id,
-                reserved,
-            )
-            .await;
-        }
-        let _ = supabase
-            .update::<serde_json::Value>(
-                token,
-                "projects",
-                &eq("id", generation.project_id),
-                json!({ "status": "failed" }),
-            )
-            .await;
-        notify(
-            supabase,
+    let Ok(generation) = load_generation(supabase, token, generation_id).await else {
+        return;
+    };
+    if generation.status != "failed" {
+        return;
+    }
+    refund_open_reservation(supabase, token, &generation).await;
+    let _ = supabase
+        .update::<serde_json::Value>(
             token,
-            &generation,
-            "generation.failed",
-            "Production interrompue",
-            message,
+            "projects",
+            &eq("id", generation.project_id),
+            json!({ "status": "failed" }),
         )
         .await;
-    }
+    notify(
+        supabase,
+        token,
+        &generation,
+        "generation.failed",
+        "Production interrompue",
+        message,
+    )
+    .await;
 }
 
 pub async fn cancel_generation(
@@ -662,34 +681,39 @@ pub async fn cancel_generation(
     generation_id: Uuid,
 ) -> anyhow::Result<()> {
     let generation = load_generation(supabase, token, generation_id).await?;
-    if matches!(
-        generation.status.as_str(),
-        "completed" | "failed" | "cancelled"
-    ) {
+    if matches!(generation.status.as_str(), "completed" | "failed") {
         return Ok(());
     }
-    supabase
-        .update::<serde_json::Value>(
-            token,
-            "generations",
-            &eq("id", generation_id),
-            json!({
-                "status": "cancelled",
-                "current_step": "Annulé",
-                "error_message": "Génération annulée"
-            }),
-        )
-        .await
-        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
-    let reserved = generation.reserved_credits.unwrap_or(24.0);
-    let _ = refund_reservation(
-        supabase,
-        token,
-        generation.workspace_id,
-        generation.id,
-        reserved,
-    )
-    .await;
+    if generation.status != "cancelled" {
+        let cancelled_rows: Vec<serde_json::Value> = supabase
+            .update(
+                token,
+                "generations",
+                &format!(
+                    "{}&status=not.in.(completed,failed,cancelled)",
+                    eq("id", generation_id)
+                ),
+                json!({
+                    "status": "cancelled",
+                    "current_step": "Annulé",
+                    "error_message": "Génération annulée"
+                }),
+            )
+            .await
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        if cancelled_rows.is_empty() {
+            let current = load_generation(supabase, token, generation_id).await?;
+            if current.status != "cancelled" {
+                return Ok(());
+            }
+            refund_open_reservation(supabase, token, &current).await;
+            return Ok(());
+        }
+    }
+    let current = load_generation(supabase, token, generation_id).await?;
+    if current.status == "cancelled" {
+        refund_open_reservation(supabase, token, &current).await;
+    }
     Ok(())
 }
 
@@ -816,6 +840,96 @@ async fn ensure_not_cancelled(
     Ok(())
 }
 
+async fn generation_cancelled_or_refunded(
+    supabase: &Supabase,
+    token: &str,
+    generation_id: Uuid,
+) -> anyhow::Result<bool> {
+    let generation = load_generation(supabase, token, generation_id).await?;
+    Ok(matches!(generation.status.as_str(), "cancelled" | "failed"))
+}
+
+async fn reserved_hold(supabase: &Supabase, token: &str, generation: &Generation) -> f64 {
+    let ledger = ledger_reserved_amount(supabase, token, generation.id)
+        .await
+        .ok()
+        .flatten();
+    resolve_capture_reserved(generation.reserved_credits.unwrap_or(0.0), ledger)
+}
+
+async fn refund_open_reservation(supabase: &Supabase, token: &str, generation: &Generation) {
+    if has_ledger_key(supabase, token, &format!("capture-{}", generation.id)).await
+        || has_ledger_key(supabase, token, &format!("settle-{}", generation.id)).await
+        || has_reservation_refund(supabase, token, generation.id).await
+    {
+        return;
+    }
+    let ledger = ledger_reserved_amount(supabase, token, generation.id)
+        .await
+        .ok()
+        .flatten();
+    let has_reserve =
+        ledger.is_some() || has_reserve_ledger_row(supabase, token, generation.id).await;
+    let Some(reserved) = resolve_refund_amount(generation.reserved_credits, ledger, has_reserve)
+    else {
+        return;
+    };
+    let _ = refund_reservation(
+        supabase,
+        token,
+        generation.workspace_id,
+        generation.id,
+        reserved,
+    )
+    .await;
+}
+
+async fn has_reserve_ledger_row(supabase: &Supabase, token: &str, generation_id: Uuid) -> bool {
+    has_ledger_key(supabase, token, &format!("reserve-{generation_id}")).await
+        || has_ledger_entry(supabase, token, generation_id, "reserve").await
+}
+
+async fn has_reservation_refund(supabase: &Supabase, token: &str, generation_id: Uuid) -> bool {
+    has_ledger_key(supabase, token, &format!("refund-{generation_id}")).await
+}
+
+async fn has_ledger_entry(
+    supabase: &Supabase,
+    token: &str,
+    generation_id: Uuid,
+    entry_type: &str,
+) -> bool {
+    let read_token = supabase.service_token().unwrap_or(token);
+    let rows: Result<Vec<CreditEntry>, _> = supabase
+        .select(
+            read_token,
+            "credit_ledger",
+            &format!(
+                "{}&{}&{}&limit=1",
+                select_all(),
+                eq("generation_id", generation_id),
+                eq("entry_type", entry_type)
+            ),
+        )
+        .await;
+    matches!(rows, Ok(items) if !items.is_empty())
+}
+
+async fn has_ledger_key(supabase: &Supabase, token: &str, idempotency_key: &str) -> bool {
+    let read_token = supabase.service_token().unwrap_or(token);
+    let rows: Result<Vec<CreditEntry>, _> = supabase
+        .select(
+            read_token,
+            "credit_ledger",
+            &format!(
+                "select=id&{}&limit=1",
+                eq("idempotency_key", idempotency_key)
+            ),
+        )
+        .await;
+    matches!(rows, Ok(items) if !items.is_empty())
+}
+
 async fn load_generation(
     supabase: &Supabase,
     token: &str,
@@ -866,7 +980,10 @@ async fn update(
         .update::<serde_json::Value>(
             token,
             "generations",
-            &eq("id", generation_id),
+            &format!(
+                "{}&status=not.in.(cancelled,failed,completed)",
+                eq("id", generation_id)
+            ),
             patch_status(status, step, completed, total),
         )
         .await
@@ -997,3 +1114,45 @@ fn confined_music_path(
 
 #[allow(dead_code)]
 fn _keep_asset(_: &Asset) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use zyliad_core::credits::{capture_blocked, refund_blocked};
+
+    #[test]
+    fn cancel_refunds_ledger_hold_when_reserved_credits_is_zero() {
+        assert_eq!(
+            resolve_refund_amount(Some(0.0), Some(24.0), true),
+            Some(24.0)
+        );
+        assert_eq!(resolve_refund_amount(Some(0.0), None, true), Some(24.0));
+    }
+
+    #[test]
+    fn cancel_does_not_refund_without_a_reserve_row() {
+        assert_eq!(resolve_refund_amount(Some(0.0), None, false), None);
+        assert_eq!(resolve_refund_amount(None, None, false), None);
+    }
+
+    #[test]
+    fn fail_does_not_refund_a_completed_or_captured_generation() {
+        assert!(refund_blocked(Some("completed"), false));
+        assert!(refund_blocked(Some("failed"), true));
+        assert!(!refund_blocked(Some("failed"), false));
+    }
+
+    #[test]
+    fn complete_does_not_capture_after_cancel_fail_or_refund() {
+        assert!(capture_blocked(Some("cancelled"), false));
+        assert!(capture_blocked(Some("failed"), false));
+        assert!(capture_blocked(Some("completed"), true));
+        assert!(!capture_blocked(Some("completed"), false));
+    }
+
+    #[test]
+    fn complete_uses_ledger_hold_when_reserved_credits_is_stale() {
+        assert_eq!(resolve_capture_reserved(0.0, Some(24.0)), 24.0);
+        assert_eq!(resolve_capture_reserved(24.0, None), 24.0);
+    }
+}

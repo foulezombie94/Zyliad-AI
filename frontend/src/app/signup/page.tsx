@@ -22,21 +22,26 @@ export default function SignupPage() {
     event.preventDefault();
     setLoading(true);
     setError(null);
-    const supabase = createClient();
-    const { error: signError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { display_name: displayName },
-      },
-    });
-    setLoading(false);
-    if (signError) {
-      setError(signError.message);
-      return;
+    try {
+      const supabase = createClient();
+      const { error: signError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { display_name: displayName },
+        },
+      });
+      if (signError) {
+        setError("Impossible de créer le compte. Vérifiez vos informations.");
+        return;
+      }
+      router.push("/studio");
+      router.refresh();
+    } catch {
+      setError("Impossible de créer le compte. Vérifiez vos informations.");
+    } finally {
+      setLoading(false);
     }
-    router.push("/studio");
-    router.refresh();
   }
 
   return (

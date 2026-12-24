@@ -128,6 +128,9 @@ pub(crate) fn validate_timeline(timeline: &TimelineExport) -> Result<(), AppErro
             {
                 return Err(AppError::BadRequest("Coupe invalide.".into()));
             }
+            if clip.start < 0.0 || clip.start > MAX_DURATION_SECONDS {
+                return Err(AppError::BadRequest("Coupe invalide.".into()));
+            }
             computed = computed.max(clip_timeline_end(
                 clip.start,
                 clip.in_point,

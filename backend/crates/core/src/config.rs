@@ -34,13 +34,20 @@ impl Config {
 
         Ok(Self {
             supabase_url: required_env(&["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"])?,
+            // Publishable/anon key is the `apikey` for user requests. Legacy
+            // SUPABASE_ANON_KEY remains accepted so existing env files keep working.
             supabase_publishable_key: required_env(&[
                 "SUPABASE_PUBLISHABLE_KEY",
                 "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+                "SUPABASE_ANON_KEY",
+                "NEXT_PUBLIC_SUPABASE_ANON_KEY",
             ])?,
-            supabase_secret_key: env::var("SUPABASE_SECRET_KEY")
-                .ok()
-                .filter(|v| !v.is_empty()),
+            // Secret/service_role key stays backend-only. Used as `apikey` only
+            // for system requests. Legacy SUPABASE_SERVICE_ROLE_KEY remains accepted.
+            supabase_secret_key: optional_env(&[
+                "SUPABASE_SECRET_KEY",
+                "SUPABASE_SERVICE_ROLE_KEY",
+            ]),
             api_bind: env::var("API_BIND").unwrap_or_else(|_| "127.0.0.1:8080".into()),
             storage_dir: PathBuf::from(
                 env::var("STORAGE_DIR").unwrap_or_else(|_| "./storage".into()),
@@ -64,13 +71,17 @@ impl Config {
 }
 
 fn required_env(keys: &[&str]) -> anyhow::Result<String> {
+    optional_env(keys).ok_or_else(|| anyhow::anyhow!("{} is required", keys[0]))
+}
+
+fn optional_env(keys: &[&str]) -> Option<String> {
     for key in keys {
         if let Ok(value) = env::var(key) {
             let trimmed = value.trim();
             if !trimmed.is_empty() {
-                return Ok(trimmed.to_string());
+                return Some(trimmed.to_string());
             }
         }
     }
-    anyhow::bail!("{} is required", keys[0])
+    None
 }

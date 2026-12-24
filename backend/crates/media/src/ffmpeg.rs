@@ -1,8 +1,12 @@
 use std::path::Path;
 use std::process::Stdio;
+use std::time::Duration;
 
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 use zyliad_story::Shot;
+
+const FFMPEG_TIMEOUT: Duration = Duration::from_secs(600);
 
 pub fn dimensions_for(format: &str) -> (i32, i32) {
     match format {
@@ -288,16 +292,34 @@ async fn concat_wavs(
 }
 
 pub async fn run_ffmpeg(ffmpeg: &str, args: &[&str], label: &str) -> anyhow::Result<()> {
-    let output = Command::new(ffmpeg)
+    let mut child = Command::new(ffmpeg)
+        .args(["-protocol_whitelist", "file"])
         .args(args)
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
-        .output()
-        .await?;
-    if !output.status.success() {
+        .kill_on_drop(true)
+        .spawn()?;
+    let mut stderr = child.stderr.take();
+    let stderr_task = tokio::spawn(async move {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stderr.take() {
+            let _ = pipe.read_to_end(&mut buf).await;
+        }
+        buf
+    });
+    let status = match tokio::time::timeout(FFMPEG_TIMEOUT, child.wait()).await {
+        Ok(status) => status?,
+        Err(_) => {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+            anyhow::bail!("ffmpeg {label} timed out");
+        }
+    };
+    let stderr = stderr_task.await.unwrap_or_default();
+    if !status.success() {
         anyhow::bail!(
             "ffmpeg {label} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
+            String::from_utf8_lossy(&stderr)
         );
     }
     Ok(())

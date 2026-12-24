@@ -111,6 +111,41 @@ begin
     and locked_at is not null
     and locked_at < now() - interval '12 minutes';
 
+  update public.editor_export_jobs as job
+  set status = 'failed',
+      error = 'Export inaccessible.',
+      finished_at = now(),
+      locked_at = null,
+      locked_by = null,
+      updated_at = now()
+  where job.status = 'queued'
+    and (
+      not exists (
+        select 1
+        from public.workspace_members m
+        where m.workspace_id = job.workspace_id
+          and m.user_id = job.user_id
+      )
+      or (
+        job.generation_id is not null
+        and not exists (
+          select 1
+          from public.generations g
+          where g.id = job.generation_id
+            and g.workspace_id = job.workspace_id
+        )
+      )
+      or (
+        job.project_id is not null
+        and not exists (
+          select 1
+          from public.projects p
+          where p.id = job.project_id
+            and p.workspace_id = job.workspace_id
+        )
+      )
+    );
+
   return query
   update public.editor_export_jobs as job
   set status = 'running',
@@ -120,13 +155,38 @@ begin
       attempts = job.attempts + 1,
       updated_at = now()
   where job.id = (
-    select id
-    from public.editor_export_jobs
-    where status = 'queued'
-    order by created_at
+    select queued.id
+    from public.editor_export_jobs as queued
+    where queued.status = 'queued'
+      and exists (
+        select 1
+        from public.workspace_members m
+        where m.workspace_id = queued.workspace_id
+          and m.user_id = queued.user_id
+      )
+      and (
+        queued.generation_id is null
+        or exists (
+          select 1
+          from public.generations g
+          where g.id = queued.generation_id
+            and g.workspace_id = queued.workspace_id
+        )
+      )
+      and (
+        queued.project_id is null
+        or exists (
+          select 1
+          from public.projects p
+          where p.id = queued.project_id
+            and p.workspace_id = queued.workspace_id
+        )
+      )
+    order by queued.created_at
     limit 1
     for update skip locked
   )
+  and job.status = 'queued'
   returning job.*;
 end;
 $$;
@@ -166,8 +226,12 @@ set public = false,
     file_size_limit = 83886080;
 
 drop policy if exists editor_storage_owner on storage.objects;
+drop policy if exists editor_storage_insert on storage.objects;
+drop policy if exists editor_storage_update on storage.objects;
+drop policy if exists editor_storage_delete on storage.objects;
+
 create policy editor_storage_owner on storage.objects
-  for all to authenticated
+  for select to authenticated
   using (
     bucket_id = 'editor'
     and exists (
@@ -176,6 +240,30 @@ create policy editor_storage_owner on storage.objects
       where w.id::text = (storage.foldername(storage.objects.name))[1]
         and is_workspace_member(w.id)
     )
+  );
+
+create policy editor_storage_insert on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'editor'
+    and exists (
+      select 1
+      from public.workspaces w
+      where w.id::text = (storage.foldername(storage.objects.name))[1]
+        and is_workspace_editor(w.id)
+    )
+  );
+
+create policy editor_storage_update on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'editor'
+    and exists (
+      select 1
+      from public.workspaces w
+      where w.id::text = (storage.foldername(storage.objects.name))[1]
+        and is_workspace_editor(w.id)
+    )
   )
   with check (
     bucket_id = 'editor'
@@ -183,6 +271,18 @@ create policy editor_storage_owner on storage.objects
       select 1
       from public.workspaces w
       where w.id::text = (storage.foldername(storage.objects.name))[1]
-        and is_workspace_member(w.id)
+        and is_workspace_editor(w.id)
+    )
+  );
+
+create policy editor_storage_delete on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'editor'
+    and exists (
+      select 1
+      from public.workspaces w
+      where w.id::text = (storage.foldername(storage.objects.name))[1]
+        and is_workspace_editor(w.id)
     )
   );

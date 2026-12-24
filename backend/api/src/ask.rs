@@ -14,14 +14,16 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
-use zyliad_core::credits::{append_entry, current_balance, reserve};
+use zyliad_core::credits::{append_entry, current_balance, refund_reservation, reserve};
 use zyliad_core::error::AppError;
 use zyliad_core::models::{Character, CreditEntry, Generation, Project};
 use zyliad_core::moderation::validate_prompt;
 use zyliad_core::supabase::{eq, order_desc, select_all};
 use zyliad_providers::ProviderRegistry;
 
-use crate::routes::{auth, enqueue_job, spawn_or_defer, workspace_for, ApiError, JobKind};
+use crate::routes::{
+    auth, enqueue_job, require_workspace_editor, spawn_or_defer, workspace_for, ApiError, JobKind,
+};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -107,6 +109,7 @@ pub async fn ask(
     Json(body): Json<AskRequest>,
 ) -> Result<Json<AskResponse>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
+    validate_ask_messages(&body.messages)?;
     validate_ask_attachments(body.attachments.as_deref())?;
     let locale = body.locale.as_deref().unwrap_or("fr");
     let fr = locale != "en";
@@ -335,6 +338,7 @@ pub async fn ask(
                 match validate_prompt(&prompt) {
                     Ok(prompt) => {
                         let workspace = workspace_for(&state, &token, user.id).await?;
+                        require_workspace_editor(&state, &token, user.id, workspace.id).await?;
                         let credits =
                             current_balance(&state.supabase, &token, workspace.id).await?;
                         if credits < 1.0 {
@@ -515,6 +519,30 @@ pub async fn ask(
                     });
                 } else {
                     let workspace = workspace_for(&state, &token, user.id).await?;
+                    require_workspace_editor(&state, &token, user.id, workspace.id).await?;
+                    if !state.tickets.allow_portrait(user.id).await {
+                        tools.push(AskTool {
+                            name: "create_character".into(),
+                            label: if fr {
+                                "Personnage".into()
+                            } else {
+                                "Character".into()
+                            },
+                            status: "error".into(),
+                            summary: if fr {
+                                "Trop de portraits.".into()
+                            } else {
+                                "Too many portraits.".into()
+                            },
+                            href: Some("/studio/characters".into()),
+                        });
+                        replies.push(if fr {
+                            "Trop de portraits. Réessayez dans une minute.".into()
+                        } else {
+                            "Too many portraits. Try again in a minute.".into()
+                        });
+                        continue;
+                    }
                     let final_look = if look.trim().len() >= 2 {
                         look.trim().to_string()
                     } else if image_attachment.is_some() {
@@ -552,12 +580,14 @@ pub async fn ask(
                             .await?;
                     let bg_state = state.clone();
                     let bg_token = token.clone();
+                    let bg_user_id = user.id;
                     let bg_character = created.clone();
                     let bg_request = request.clone();
                     tokio::spawn(async move {
                         if let Err(err) = crate::characters::finalize_portrait(
                             &bg_state,
                             &bg_token,
+                            bg_user_id,
                             bg_character,
                             &bg_request,
                         )
@@ -613,6 +643,7 @@ pub async fn ask(
                         let prompt = crate::theme::apply_theme(&prompt, body.theme.as_deref());
                         let format = detect_format(&plan_input);
                         let workspace = workspace_for(&state, &token, user.id).await?;
+                        require_workspace_editor(&state, &token, user.id, workspace.id).await?;
                         let write_token = write_token(&state, &token);
                         let credits =
                             current_balance(&state.supabase, &token, workspace.id).await?;
@@ -679,13 +710,14 @@ pub async fn ask(
                                         "progress_total": 12,
                                         "prompt": project.prompt,
                                         "estimated_credits": 24,
-                                        "reserved_credits": 24
+                                        "reserved_credits": 0
                                     }),
                                 )
                                 .await?;
-                            let generation = generations.into_iter().next().ok_or_else(|| {
-                                AppError::Other(anyhow::anyhow!("generation insert failed"))
-                            })?;
+                            let mut generation =
+                                generations.into_iter().next().ok_or_else(|| {
+                                    AppError::Other(anyhow::anyhow!("generation insert failed"))
+                                })?;
                             if let Err(err) = reserve(
                                 &state.supabase,
                                 write_token,
@@ -703,6 +735,70 @@ pub async fn ask(
                                 )
                                 .await;
                                 return Err(err.into());
+                            }
+                            match state
+                                .supabase
+                                .update::<Generation>(
+                                    write_token,
+                                    "generations",
+                                    &eq("id", generation.id),
+                                    json!({ "reserved_credits": 24 }),
+                                )
+                                .await
+                            {
+                                Ok(rows) => {
+                                    if let Some(row) = rows.into_iter().next() {
+                                        generation = row;
+                                    } else {
+                                        generation.reserved_credits = Some(24.0);
+                                    }
+                                }
+                                Err(err) => {
+                                    let _ = refund_reservation(
+                                        &state.supabase,
+                                        write_token,
+                                        project.workspace_id,
+                                        generation.id,
+                                        24.0,
+                                    )
+                                    .await;
+                                    let _ = zyliad_media::pipeline::fail_generation(
+                                        &state.supabase,
+                                        write_token,
+                                        generation.id,
+                                        "Réservation de crédits impossible.",
+                                    )
+                                    .await;
+                                    return Err(err.into());
+                                }
+                            }
+                            if let Ok(rows) = state
+                                .supabase
+                                .select::<Generation>(
+                                    write_token,
+                                    "generations",
+                                    &format!("{}&{}", select_all(), eq("id", generation.id)),
+                                )
+                                .await
+                            {
+                                if let Some(latest) = rows.into_iter().next() {
+                                    generation = latest;
+                                    if matches!(generation.status.as_str(), "cancelled" | "failed")
+                                    {
+                                        let _ = refund_reservation(
+                                            &state.supabase,
+                                            write_token,
+                                            project.workspace_id,
+                                            generation.id,
+                                            24.0,
+                                        )
+                                        .await;
+                                        return Err(AppError::Conflict(
+                                            "Génération annulée.".into(),
+                                        )
+                                        .into());
+                                    }
+                                }
                             }
                             let _ = state
                                 .supabase
@@ -1348,6 +1444,22 @@ fn allow_write_story(user_id: Uuid) -> bool {
     true
 }
 
+const MAX_ASK_MESSAGES: usize = 40;
+const MAX_ASK_MESSAGE_CHARS: usize = 8000;
+const MAX_ASK_ATTACHMENT_TEXT_CHARS: usize = 8000;
+
+fn validate_ask_messages(messages: &[AskMessage]) -> Result<(), AppError> {
+    if messages.len() > MAX_ASK_MESSAGES {
+        return Err(AppError::BadRequest("Trop de messages.".into()));
+    }
+    for message in messages {
+        if message.content.chars().count() > MAX_ASK_MESSAGE_CHARS {
+            return Err(AppError::BadRequest("Message trop long.".into()));
+        }
+    }
+    Ok(())
+}
+
 fn validate_ask_attachments(attachments: Option<&[AskAttachment]>) -> Result<(), AppError> {
     let Some(attachments) = attachments else {
         return Ok(());
@@ -1359,6 +1471,15 @@ fn validate_ask_attachments(attachments: Option<&[AskAttachment]>) -> Result<(),
         if item.name.chars().count() > 200 {
             return Err(AppError::BadRequest(
                 "Le nom du fichier joint est trop long.".into(),
+            ));
+        }
+        if item
+            .text
+            .as_deref()
+            .is_some_and(|text| text.chars().count() > MAX_ASK_ATTACHMENT_TEXT_CHARS)
+        {
+            return Err(AppError::BadRequest(
+                "Le texte du fichier joint est trop long.".into(),
             ));
         }
         if let Some(raw) = item

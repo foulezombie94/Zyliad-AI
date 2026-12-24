@@ -17,7 +17,11 @@ impl Default for EditorRuntime {
 impl EditorRuntime {
     pub fn new() -> Self {
         Self {
-            http: reqwest::Client::new(),
+            http: reqwest::Client::builder()
+                .connect_timeout(std::time::Duration::from_secs(10))
+                .timeout(std::time::Duration::from_secs(300))
+                .build()
+                .expect("editor storage http client"),
         }
     }
 

@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { Copy, Download, Scissors, Trash2 } from "lucide-react";
-import { clipDuration } from "@/lib/editor/timeline";
+import { clampClipStart, clipDuration } from "@/lib/editor/timeline";
 import type { TimelineClip } from "@/lib/editor/types";
 import { cn } from "@/lib/utils";
 import type { EditorController } from "@/components/editor/editorController";
@@ -49,7 +49,7 @@ export function EditorPropertiesPanel({ editor }: { editor: EditorController }) 
                 </>
               ) : null}
               <label className="block">{isEn ? "Start" : "Début"}
-                <input type="number" step={0.1} value={Number(selected.clip.start.toFixed(2))} onChange={(event) => updateClip(selected.clip.id, { start: Math.max(0, Number(event.target.value)) })} className="mt-1 h-8 w-full rounded-lg border border-[#e5e7eb] px-2" />
+                <input type="number" step={0.1} value={Number(selected.clip.start.toFixed(2))} onChange={(event) => updateClip(selected.clip.id, { start: clampClipStart(Number(event.target.value)) })} className="mt-1 h-8 w-full rounded-lg border border-[#e5e7eb] px-2" />
               </label>
               <label className="block">{isEn ? "Duration" : "Durée"}
                 <input type="number" step={0.1} value={Number(clipDuration(selected.clip).toFixed(2))} onChange={(event) => updateClip(selected.clip.id, { outPoint: selected.clip.inPoint + Math.max(0.12, Number(event.target.value)) * selected.clip.speed })} className="mt-1 h-8 w-full rounded-lg border border-[#e5e7eb] px-2" />

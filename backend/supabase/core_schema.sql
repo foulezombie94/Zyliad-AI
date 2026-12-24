@@ -276,10 +276,16 @@ create table if not exists public.webhook_events (
   provider text not null,
   event_id text not null,
   payload jsonb not null,
+  status text not null default 'processing'::text
+    check (status = any (array['processing'::text, 'processed'::text])),
   processed_at timestamptz,
   created_at timestamptz not null default now(),
   unique (provider, event_id)
 );
+
+-- CREATE TABLE IF NOT EXISTS does not add columns to a table that already exists.
+alter table public.webhook_events
+  add column if not exists status text not null default 'processing'::text;
 
 create table if not exists public.series (
   id uuid primary key default gen_random_uuid(),
@@ -455,6 +461,8 @@ select pg_temp.add_constraint_if_missing('public.jobs'::regclass, 'jobs_idempote
   'unique (idempotency_key)');
 select pg_temp.add_constraint_if_missing('public.webhook_events'::regclass, 'webhook_events_provider_event_id_key',
   'unique (provider, event_id)');
+select pg_temp.add_constraint_if_missing('public.webhook_events'::regclass, 'webhook_events_status_check',
+  'check (status = any (array[''processing''::text, ''processed''::text]))');
 select pg_temp.add_constraint_if_missing('public.series'::regclass, 'series_format_check',
   'check (format = any (array[''vertical''::text, ''horizontal''::text, ''square''::text]))');
 select pg_temp.add_constraint_if_missing('public.series'::regclass, 'series_status_check',
@@ -597,6 +605,26 @@ $$;
 
 revoke all on function public.is_workspace_member(uuid) from public, anon;
 grant execute on function public.is_workspace_member(uuid) to authenticated, service_role;
+
+-- Write access: workspace role must be owner or editor. Viewers stay read-only.
+create or replace function public.is_workspace_editor(p_workspace_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.workspace_members m
+    where m.workspace_id = p_workspace_id
+      and m.user_id = (select auth.uid())
+      and m.role in ('owner', 'editor')
+  );
+$$;
+
+revoke all on function public.is_workspace_editor(uuid) from public, anon;
+grant execute on function public.is_workspace_editor(uuid) to authenticated, service_role;
 
 create or replace function public.handle_new_user()
 returns trigger
@@ -862,6 +890,64 @@ create trigger jobs_generation_same_workspace
   for each row
   execute function public.jobs_generation_same_workspace();
 
+create or replace function public.claim_queued_job(worker text)
+returns setof public.jobs
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  update public.jobs as job
+  set status = 'failed',
+      last_error = 'invalid job claim',
+      locked_at = null,
+      locked_by = null,
+      updated_at = now()
+  where job.status = 'queued'
+    and (
+      job.kind not in ('generation.run', 'generation.reassemble', 'shot.regenerate')
+      or job.generation_id is null
+      or job.workspace_id is null
+      or not exists (
+        select 1
+        from public.generations g
+        where g.id = job.generation_id
+          and g.workspace_id = job.workspace_id
+      )
+    );
+
+  return query
+  update public.jobs as job
+  set status = 'running',
+      locked_at = now(),
+      locked_by = worker,
+      attempts = job.attempts + 1,
+      updated_at = now()
+  where job.id = (
+    select queued.id
+    from public.jobs as queued
+    where queued.status = 'queued'
+      and queued.kind in ('generation.run', 'generation.reassemble', 'shot.regenerate')
+      and queued.generation_id is not null
+      and queued.workspace_id is not null
+      and exists (
+        select 1
+        from public.generations g
+        where g.id = queued.generation_id
+          and g.workspace_id = queued.workspace_id
+      )
+    order by queued.created_at
+    limit 1
+    for update skip locked
+  )
+  and job.status = 'queued'
+  returning job.*;
+end;
+$$;
+
+revoke all on function public.claim_queued_job(text) from public, anon, authenticated;
+grant execute on function public.claim_queued_job(text) to service_role;
+
 -- Present live, with EXECUTE revoked from API roles. No event trigger currently
 -- calls this function. Recreating the function does not attach a trigger.
 create or replace function public.rls_auto_enable()
@@ -974,13 +1060,13 @@ create policy projects_select_member on public.projects
 drop policy if exists projects_insert_member on public.projects;
 create policy projects_insert_member on public.projects
   for insert to authenticated
-  with check (is_workspace_member(workspace_id) and created_by = (select auth.uid()));
+  with check (is_workspace_editor(workspace_id) and created_by = (select auth.uid()));
 
 drop policy if exists projects_update_member on public.projects;
 create policy projects_update_member on public.projects
   for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id))
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists generations_select_member on public.generations;
 create policy generations_select_member on public.generations
@@ -1007,18 +1093,18 @@ create policy characters_select_member on public.characters
 drop policy if exists characters_insert_member on public.characters;
 create policy characters_insert_member on public.characters
   for insert to authenticated
-  with check (is_workspace_member(workspace_id));
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists characters_update_member on public.characters;
 create policy characters_update_member on public.characters
   for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id))
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists characters_delete_member on public.characters;
 create policy characters_delete_member on public.characters
   for delete to authenticated
-  using (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id));
 
 drop policy if exists provider_jobs_select_member on public.provider_jobs;
 create policy provider_jobs_select_member on public.provider_jobs
@@ -1043,13 +1129,13 @@ create policy timelines_select_member on public.timelines
 drop policy if exists timelines_insert_member on public.timelines;
 create policy timelines_insert_member on public.timelines
   for insert to authenticated
-  with check (is_workspace_member(workspace_id));
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists timelines_update_member on public.timelines;
 create policy timelines_update_member on public.timelines
   for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id))
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists outbox_select_member on public.outbox_events;
 create policy outbox_select_member on public.outbox_events
@@ -1095,18 +1181,18 @@ create policy series_select_member on public.series
 drop policy if exists series_insert_member on public.series;
 create policy series_insert_member on public.series
   for insert to authenticated
-  with check (is_workspace_member(workspace_id) and created_by = (select auth.uid()));
+  with check (is_workspace_editor(workspace_id) and created_by = (select auth.uid()));
 
 drop policy if exists series_update_member on public.series;
 create policy series_update_member on public.series
   for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id))
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists series_delete_member on public.series;
 create policy series_delete_member on public.series
   for delete to authenticated
-  using (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id));
 
 drop policy if exists series_characters_select_member on public.series_characters;
 create policy series_characters_select_member on public.series_characters
@@ -1116,18 +1202,18 @@ create policy series_characters_select_member on public.series_characters
 drop policy if exists series_characters_insert_member on public.series_characters;
 create policy series_characters_insert_member on public.series_characters
   for insert to authenticated
-  with check (is_workspace_member(workspace_id));
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists series_characters_update_member on public.series_characters;
 create policy series_characters_update_member on public.series_characters
   for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id))
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists series_characters_delete_member on public.series_characters;
 create policy series_characters_delete_member on public.series_characters
   for delete to authenticated
-  using (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id));
 
 drop policy if exists episodes_select_member on public.episodes;
 create policy episodes_select_member on public.episodes
@@ -1137,18 +1223,18 @@ create policy episodes_select_member on public.episodes
 drop policy if exists episodes_insert_member on public.episodes;
 create policy episodes_insert_member on public.episodes
   for insert to authenticated
-  with check (is_workspace_member(workspace_id) and created_by = (select auth.uid()));
+  with check (is_workspace_editor(workspace_id) and created_by = (select auth.uid()));
 
 drop policy if exists episodes_update_member on public.episodes;
 create policy episodes_update_member on public.episodes
   for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id))
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists episodes_delete_member on public.episodes;
 create policy episodes_delete_member on public.episodes
   for delete to authenticated
-  using (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id));
 
 drop policy if exists episode_scenes_select_member on public.episode_scenes;
 create policy episode_scenes_select_member on public.episode_scenes
@@ -1158,18 +1244,18 @@ create policy episode_scenes_select_member on public.episode_scenes
 drop policy if exists episode_scenes_insert_member on public.episode_scenes;
 create policy episode_scenes_insert_member on public.episode_scenes
   for insert to authenticated
-  with check (is_workspace_member(workspace_id));
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists episode_scenes_update_member on public.episode_scenes;
 create policy episode_scenes_update_member on public.episode_scenes
   for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id))
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists episode_scenes_delete_member on public.episode_scenes;
 create policy episode_scenes_delete_member on public.episode_scenes
   for delete to authenticated
-  using (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id));
 
 drop policy if exists series_memory_select_member on public.series_memory;
 create policy series_memory_select_member on public.series_memory
@@ -1179,13 +1265,13 @@ create policy series_memory_select_member on public.series_memory
 drop policy if exists series_memory_insert_member on public.series_memory;
 create policy series_memory_insert_member on public.series_memory
   for insert to authenticated
-  with check (is_workspace_member(workspace_id));
+  with check (is_workspace_editor(workspace_id));
 
 drop policy if exists series_memory_update_member on public.series_memory;
 create policy series_memory_update_member on public.series_memory
   for update to authenticated
-  using (is_workspace_member(workspace_id))
-  with check (is_workspace_member(workspace_id));
+  using (is_workspace_editor(workspace_id))
+  with check (is_workspace_editor(workspace_id));
 
 -- ---------------------------------------------------------------------------
 -- Grants for a fresh install. anon has no table grants. webhook_events is

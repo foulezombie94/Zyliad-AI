@@ -42,8 +42,12 @@ pub async fn generation_events_ticket(
     Ok(Json(json!({
         "ticket": ticket,
         "expires_in": 60,
-        "url": format!("/v1/generations/{}/events?ticket={ticket}", generation.id)
+        "url": sse_events_url(generation.id, &ticket)
     })))
+}
+
+fn sse_events_url(generation_id: Uuid, ticket: &str) -> String {
+    format!("/v1/generations/{generation_id}/events?ticket={ticket}")
 }
 
 pub async fn generation_events(
@@ -61,6 +65,12 @@ pub async fn generation_events(
         axum::http::StatusCode::UNAUTHORIZED,
         "missing ticket".into(),
     ))?;
+    if ticket.trim().is_empty() {
+        return Err((
+            axum::http::StatusCode::UNAUTHORIZED,
+            "invalid ticket".into(),
+        ));
+    }
     let redeemed = state
         .tickets
         .redeem_sse(&ticket, generation_id)
@@ -69,6 +79,16 @@ pub async fn generation_events(
             axum::http::StatusCode::UNAUTHORIZED,
             "invalid ticket".into(),
         ))?;
+    if redeemed.generation_id != generation_id
+        || redeemed.user_id.is_nil()
+        || redeemed.workspace_id.is_nil()
+        || redeemed.access_token.is_empty()
+    {
+        return Err((
+            axum::http::StatusCode::UNAUTHORIZED,
+            "invalid ticket".into(),
+        ));
+    }
     let token = redeemed.access_token;
 
     let stream = stream::unfold((state, token, generation_id, false), |mut ctx| async move {
@@ -126,4 +146,29 @@ pub async fn generation_events(
     });
 
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{sse_events_url, EventQuery};
+    use uuid::Uuid;
+
+    #[test]
+    fn sse_url_uses_ticket_query_without_jwt() {
+        let generation = Uuid::nil();
+        let url = sse_events_url(generation, "ticket-1");
+        assert!(url.contains("ticket=ticket-1"));
+        assert!(!url.contains("access_token"));
+        assert!(!url.to_ascii_lowercase().contains("bearer"));
+    }
+
+    #[test]
+    fn sse_query_keeps_access_token_optional_and_unused() {
+        let query = EventQuery {
+            ticket: Some("ticket-1".into()),
+            access_token: None,
+        };
+        assert_eq!(query.ticket.as_deref(), Some("ticket-1"));
+        assert!(query.access_token.is_none());
+    }
 }

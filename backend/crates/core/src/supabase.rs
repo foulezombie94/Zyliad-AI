@@ -25,6 +25,7 @@ impl Supabase {
     }
 
     pub async fn user_from_token(&self, token: &str) -> AppResult<AuthUser> {
+        // Auth user lookup is always a user request: publishable key + caller JWT.
         let response = self
             .http
             .get(format!("{}/auth/v1/user", self.url))
@@ -105,11 +106,12 @@ impl Supabase {
         function: &str,
         body: Value,
     ) -> AppResult<T> {
+        let (apikey, authorization) = self.rest_auth_headers(token);
         let response = self
             .http
             .post(format!("{}/rest/v1/rpc/{function}", self.url))
-            .header("apikey", self.api_key(token))
-            .header("Authorization", format!("Bearer {token}"))
+            .header("apikey", apikey)
+            .header("Authorization", authorization)
             .header("Prefer", "return=representation")
             .json(&body)
             .send()
@@ -151,11 +153,12 @@ impl Supabase {
             format!("{}/rest/v1/{table}?{query}", self.url)
         };
 
+        let (apikey, authorization) = self.rest_auth_headers(token);
         let mut req = self
             .http
             .request(method, url)
-            .header("apikey", self.api_key(token))
-            .header("Authorization", format!("Bearer {token}"))
+            .header("apikey", apikey)
+            .header("Authorization", authorization)
             .header("Prefer", "return=representation");
 
         if let Some(body) = body {
@@ -180,12 +183,26 @@ impl Supabase {
         })
     }
 
-    fn api_key<'a>(&'a self, token: &'a str) -> &'a str {
-        if self.secret_key.as_deref() == Some(token) {
-            self.secret_key.as_deref().unwrap_or(&self.publishable_key)
+    /// True only when the bearer is the configured backend secret / service_role key.
+    fn bearer_is_system(&self, token: &str) -> bool {
+        matches!(self.secret_key.as_deref(), Some(secret) if !secret.is_empty() && secret == token)
+    }
+
+    /// User requests: publishable/anon key on `apikey`, user JWT on `Authorization`.
+    /// System requests: secret/service_role key on `apikey` (and `Authorization`).
+    /// The secret is never selected for a user JWT.
+    fn rest_auth_headers<'a>(&'a self, token: &'a str) -> (&'a str, String) {
+        if self.bearer_is_system(token) {
+            let secret = self.secret_key.as_deref().unwrap_or(&self.publishable_key);
+            (secret, format!("Bearer {secret}"))
         } else {
-            &self.publishable_key
+            (&self.publishable_key, format!("Bearer {token}"))
         }
+    }
+
+    /// `apikey` for this bearer. User JWTs always get the publishable key.
+    pub fn apikey_for_bearer<'a>(&'a self, token: &'a str) -> &'a str {
+        self.rest_auth_headers(token).0
     }
 
     pub fn service_token(&self) -> Option<&str> {
@@ -268,4 +285,50 @@ fn is_missing_resource(status: StatusCode, body: &str) -> bool {
         || body.contains("PGRST205")
         || body.contains("Could not find the function")
         || body.contains("Could not find the table")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Supabase;
+    use reqwest::Client;
+
+    fn client(secret: Option<&str>) -> Supabase {
+        Supabase {
+            http: Client::new(),
+            url: "http://127.0.0.1:9".into(),
+            publishable_key: "publishable-test-key".into(),
+            secret_key: secret.map(ToOwned::to_owned),
+        }
+    }
+
+    #[test]
+    fn user_requests_always_use_publishable_apikey() {
+        let supabase = client(Some("secret-test-key"));
+        let (apikey, authorization) = supabase.rest_auth_headers("user-jwt");
+        assert_eq!(apikey, "publishable-test-key");
+        assert_eq!(authorization, "Bearer user-jwt");
+        assert_eq!(
+            supabase.apikey_for_bearer("user-jwt"),
+            "publishable-test-key"
+        );
+        assert_ne!(supabase.apikey_for_bearer("user-jwt"), "secret-test-key");
+    }
+
+    #[test]
+    fn system_requests_send_secret_on_apikey() {
+        let supabase = client(Some("secret-test-key"));
+        let (apikey, authorization) = supabase.rest_auth_headers("secret-test-key");
+        assert_eq!(apikey, "secret-test-key");
+        assert_eq!(authorization, "Bearer secret-test-key");
+        assert_eq!(supabase.service_token(), Some("secret-test-key"));
+    }
+
+    #[test]
+    fn missing_secret_never_elevates_user_jwt() {
+        let supabase = client(None);
+        let (apikey, authorization) = supabase.rest_auth_headers("user-jwt");
+        assert_eq!(apikey, "publishable-test-key");
+        assert_eq!(authorization, "Bearer user-jwt");
+        assert!(supabase.service_token().is_none());
+    }
 }

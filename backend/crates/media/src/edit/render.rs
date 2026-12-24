@@ -63,7 +63,8 @@ pub async fn render_timeline(request: TimelineRender<'_>) -> anyhow::Result<f64>
                 anyhow::bail!("Média {asset_id} introuvable pour l'export.");
             };
             if !asset.path.exists() {
-                anyhow::bail!("Fichier média manquant: {}", asset.path.display());
+                tracing::error!("missing media file {}", asset.path.display());
+                anyhow::bail!("Média introuvable pour l'export.");
             }
             let clip_duration = clip_timeline_duration(&clip);
             if asset.kind == "image" || track.kind == "image" {

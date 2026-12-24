@@ -44,8 +44,8 @@ impl LlmProvider for OpenAiLlm {
         let value: serde_json::Value = self.client.post_json("/chat/completions", &body).await?;
         let content = value["choices"][0]["message"]["content"]
             .as_str()
-            .ok_or_else(|| ProviderError::Response("missing llm content".into()))?;
-        serde_json::from_str(content).map_err(|e| ProviderError::Response(e.to_string()))
+            .ok_or_else(|| ProviderError::response("missing llm content"))?;
+        serde_json::from_str(content).map_err(|e| ProviderError::response(e.to_string()))
     }
 }
 
@@ -57,8 +57,8 @@ impl LlmProvider for LocalLlm {
         &self,
         _request: LlmRequest,
     ) -> Result<serde_json::Value, ProviderError> {
-        Err(ProviderError::Unavailable(
-            "local llm uses the story engine directly".into(),
+        Err(ProviderError::unavailable(
+            "local llm uses the story engine directly",
         ))
     }
 }
@@ -96,8 +96,8 @@ impl LlmProvider for GeminiLlm {
             .await?;
         let content = value["candidates"][0]["content"]["parts"][0]["text"]
             .as_str()
-            .ok_or_else(|| ProviderError::Response("missing gemini content".into()))?;
-        serde_json::from_str(content).map_err(|e| ProviderError::Response(e.to_string()))
+            .ok_or_else(|| ProviderError::response("missing gemini content"))?;
+        serde_json::from_str(content).map_err(|e| ProviderError::response(e.to_string()))
     }
 }
 

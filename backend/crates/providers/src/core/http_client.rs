@@ -7,6 +7,9 @@ use super::errors::ProviderError;
 use super::redact::redact_query_strings;
 use super::retry::with_retry;
 
+/// JSON provider payloads are small; this bound stops unbounded buffering.
+pub(crate) const MAX_JSON_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+
 fn reject_unsafe_path(path: &str) -> Result<(), ProviderError> {
     if !path.starts_with('/')
         || path.contains("://")
@@ -21,6 +24,41 @@ fn reject_unsafe_path(path: &str) -> Result<(), ProviderError> {
     Ok(())
 }
 
+pub(crate) fn provider_http_client(timeout_secs: u64) -> Client {
+    Client::builder()
+        .timeout(std::time::Duration::from_secs(timeout_secs))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("http client")
+}
+
+pub(crate) async fn read_limited_bytes(
+    mut response: reqwest::Response,
+    max_bytes: usize,
+) -> Result<Vec<u8>, ProviderError> {
+    if let Some(len) = response.content_length() {
+        if len > max_bytes as u64 {
+            return Err(ProviderError::response("provider response too large"));
+        }
+    }
+    let mut buf = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if buf.len().saturating_add(chunk.len()) > max_bytes {
+            return Err(ProviderError::response("provider response too large"));
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(buf)
+}
+
+async fn read_limited_text(
+    response: reqwest::Response,
+    max_bytes: usize,
+) -> Result<String, ProviderError> {
+    let bytes = read_limited_bytes(response, max_bytes).await?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
 #[derive(Clone)]
 pub struct HttpClient {
     inner: Client,
@@ -31,10 +69,7 @@ pub struct HttpClient {
 impl HttpClient {
     pub fn new(base_url: impl Into<String>, auth: AuthMode) -> Self {
         Self {
-            inner: Client::builder()
-                .timeout(std::time::Duration::from_secs(60))
-                .build()
-                .expect("http client"),
+            inner: provider_http_client(60),
             base_url: base_url.into().trim_end_matches('/').to_string(),
             auth,
         }
@@ -51,7 +86,7 @@ impl HttpClient {
             let builder = self.auth.apply(self.inner.post(url).json(body));
             let response = builder.send().await?;
             let status = response.status();
-            let text = response.text().await?;
+            let text = read_limited_text(response, MAX_JSON_RESPONSE_BYTES).await?;
             if !status.is_success() {
                 return Err(ProviderError::response(format!(
                     "{status}: {}",
@@ -70,7 +105,7 @@ impl HttpClient {
             let builder = self.auth.apply(self.inner.get(url));
             let response = builder.send().await?;
             let status = response.status();
-            let text = response.text().await?;
+            let text = read_limited_text(response, MAX_JSON_RESPONSE_BYTES).await?;
             if !status.is_success() {
                 return Err(ProviderError::response(format!(
                     "{status}: {}",

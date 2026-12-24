@@ -1,7 +1,7 @@
 use crate::editor::disk_fallback as editor_disk;
 use crate::editor::jobs::{load_owned_job, reclaim_stale_jobs_for_user, spawn_disk_job};
 use crate::editor::validate::{editor_write_token, validate_timeline};
-use crate::routes::{auth, workspace_for, ApiError};
+use crate::routes::{auth, require_workspace_editor, workspace_for, ApiError};
 use crate::state::AppState;
 use axum::body::Body;
 use axum::extract::{Path, State};
@@ -54,6 +54,7 @@ pub async fn start_export(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let workspace = workspace_for(&state, &token, user.id).await?;
+    require_workspace_editor(&state, &token, user.id, workspace.id).await?;
     let write_token = editor_write_token(state.supabase.service_token(), &token);
     reclaim_stale_jobs_for_user(&state, &token, user.id).await;
     if body
@@ -241,6 +242,7 @@ pub async fn cancel_export(
     if job.workspace_id != workspace.id {
         return Err(AppError::Forbidden("Export inaccessible.".into()).into());
     }
+    require_workspace_editor(&state, &token, user.id, job.workspace_id).await?;
     if matches!(job.status.as_str(), "completed" | "failed" | "cancelled") {
         return Ok(Json(json!({ "ok": true, "status": job.status })));
     }
@@ -284,6 +286,7 @@ pub async fn retry_export(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
     let job = load_owned_job(&state, &token, user.id, id).await?;
+    require_workspace_editor(&state, &token, user.id, job.workspace_id).await?;
     if job.status != "failed" {
         return Err(
             AppError::BadRequest("Seul un export en échec peut être relancé.".into()).into(),
@@ -292,17 +295,58 @@ pub async fn retry_export(
     if job.attempts >= job.max_attempts {
         return Err(AppError::BadRequest("Nombre maximal de tentatives atteint.".into()).into());
     }
-    start_export(
-        State(state),
-        headers,
-        Json(StartExportRequest {
-            generation_id: job.generation_id,
-            project_id: job.project_id,
-            timeline: serde_json::from_value(job.timeline)
-                .map_err(|err| AppError::BadRequest(err.to_string()))?,
-        }),
-    )
-    .await
+    let next_attempts = job.attempts + 1;
+    if next_attempts > job.max_attempts {
+        return Err(AppError::BadRequest("Nombre maximal de tentatives atteint.".into()).into());
+    }
+    let write_token = editor_write_token(state.supabase.service_token(), &token);
+    let disk_job = editor_disk::job_path(&state.config, job.id).exists();
+    if disk_job {
+        let mut disk = job.clone();
+        disk.status = "queued".into();
+        disk.progress = 0.0;
+        disk.error = None;
+        disk.attempts = next_attempts;
+        editor_disk::write_job(&state.config, &disk)
+            .await
+            .map_err(AppError::from)?;
+        spawn_disk_job(state.clone(), token, disk).await;
+        return Ok(Json(json!({ "job_id": id, "status": "queued" })));
+    }
+    if let Err(err) = state
+        .supabase
+        .update::<EditorJobRow>(
+            write_token,
+            "editor_export_jobs",
+            &format!("{}&{}", eq("id", id), eq("user_id", user.id)),
+            json!({
+                "status": "queued",
+                "progress": 0,
+                "error": serde_json::Value::Null,
+                "attempts": next_attempts,
+                "finished_at": serde_json::Value::Null,
+                "locked_at": serde_json::Value::Null,
+                "locked_by": serde_json::Value::Null,
+                "updated_at": chrono::Utc::now()
+            }),
+        )
+        .await
+    {
+        if !editor_disk::missing_schema(&err.to_string()) {
+            return Err(err.into());
+        }
+        let mut disk = job;
+        disk.status = "queued".into();
+        disk.progress = 0.0;
+        disk.error = None;
+        disk.attempts = next_attempts;
+        editor_disk::write_job(&state.config, &disk)
+            .await
+            .map_err(AppError::from)?;
+        spawn_disk_job(state.clone(), token, disk).await;
+        return Ok(Json(json!({ "job_id": id, "status": "queued" })));
+    }
+    Ok(Json(json!({ "job_id": id, "status": "queued" })))
 }
 
 pub async fn export_url(

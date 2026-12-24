@@ -12,7 +12,7 @@ use zyliad_core::supabase::{eq, order_desc, select_all};
 use zyliad_media::portrait::{normalize_reference_portrait, render_description_portrait};
 use zyliad_media::storage::LocalStorage;
 
-use crate::routes::{auth, workspace_for, ApiError};
+use crate::routes::{auth, require_workspace_editor, workspace_for, ApiError};
 use crate::state::AppState;
 
 pub async fn list_characters(
@@ -41,15 +41,24 @@ pub async fn create_character(
     Json(body): Json<CreateCharacterRequest>,
 ) -> Result<Json<Character>, ApiError> {
     let (token, user) = auth(&state, &headers).await?;
+    validate_character_image_fields(body.image_base64.as_deref(), body.image_mime.as_deref())?;
     let workspace = workspace_for(&state, &token, user.id).await?;
+    require_workspace_editor(&state, &token, user.id, workspace.id).await?;
+    if body.generate_portrait != Some(false) && !state.tickets.allow_portrait(user.id).await {
+        return Err(
+            AppError::Conflict("Trop de portraits. Réessaie dans une minute.".into()).into(),
+        );
+    }
     let character = insert_character(&state, &token, workspace.id, &body).await?;
     if body.generate_portrait != Some(false) {
         let bg_state = state.clone();
         let bg_token = token.clone();
+        let bg_user_id = user.id;
         let bg_character = character.clone();
         let bg_body = body.clone();
         tokio::spawn(async move {
-            if let Err(err) = finalize_portrait(&bg_state, &bg_token, bg_character, &bg_body).await
+            if let Err(err) =
+                finalize_portrait(&bg_state, &bg_token, bg_user_id, bg_character, &bg_body).await
             {
                 tracing::error!("portrait generation failed: {err:?}");
             }
@@ -64,8 +73,9 @@ pub async fn patch_character(
     Path(id): Path<Uuid>,
     Json(body): Json<PatchCharacterRequest>,
 ) -> Result<Json<Character>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
     let current = load_character(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, current.workspace_id).await?;
     let name = body
         .name
         .as_deref()
@@ -115,8 +125,9 @@ pub async fn delete_character(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Value>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
-    let _ = load_character(&state, &token, id).await?;
+    let (token, user) = auth(&state, &headers).await?;
+    let current = load_character(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, current.workspace_id).await?;
     let _: Vec<Value> = state
         .supabase
         .delete(&token, "series_characters", &eq("character_id", id))
@@ -135,8 +146,9 @@ pub async fn regenerate_portrait(
     Path(id): Path<Uuid>,
     body: Option<Json<CreateCharacterRequest>>,
 ) -> Result<Json<Character>, ApiError> {
-    let (token, _) = auth(&state, &headers).await?;
+    let (token, user) = auth(&state, &headers).await?;
     let character = load_character(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, character.workspace_id).await?;
     let request = body
         .map(|Json(value)| value)
         .unwrap_or(CreateCharacterRequest {
@@ -169,11 +181,23 @@ pub async fn regenerate_portrait(
                 .map(str::to_string),
             generate_portrait: Some(true),
         });
+    validate_character_image_fields(
+        request.image_base64.as_deref(),
+        request.image_mime.as_deref(),
+    )?;
+    if request.generate_portrait != Some(false) && !state.tickets.allow_portrait(user.id).await {
+        return Err(
+            AppError::Conflict("Trop de portraits. Réessaie dans une minute.".into()).into(),
+        );
+    }
     let bg_state = state.clone();
     let bg_token = token.clone();
+    let bg_user_id = user.id;
     let bg_character = character.clone();
     tokio::spawn(async move {
-        if let Err(err) = finalize_portrait(&bg_state, &bg_token, bg_character, &request).await {
+        if let Err(err) =
+            finalize_portrait(&bg_state, &bg_token, bg_user_id, bg_character, &request).await
+        {
             tracing::error!("portrait regeneration failed: {err:?}");
         }
     });
@@ -196,6 +220,7 @@ pub async fn insert_character(
             "La description du personnage est obligatoire.".into(),
         ));
     }
+    validate_character_image_fields(body.image_base64.as_deref(), body.image_mime.as_deref())?;
     let source = if body.image_base64.as_deref().unwrap_or("").trim().is_empty() {
         "description"
     } else {
@@ -232,12 +257,14 @@ pub async fn insert_character(
 pub async fn finalize_portrait(
     state: &AppState,
     token: &str,
+    user_id: Uuid,
     character: Character,
     body: &CreateCharacterRequest,
 ) -> Result<Character, AppError> {
     if body.generate_portrait == Some(false) {
         return Ok(character);
     }
+    require_workspace_editor(state, token, user_id, character.workspace_id).await?;
     let source = normalize_source(
         body.source
             .as_deref()
@@ -432,7 +459,25 @@ fn normalize_source(source: Option<&str>) -> &'static str {
     }
 }
 
-fn decode_image(raw: &str) -> Result<Vec<u8>, AppError> {
+fn validate_character_image_fields(raw: Option<&str>, mime: Option<&str>) -> Result<(), AppError> {
+    if let Some(raw) = raw.map(str::trim).filter(|value| !value.is_empty()) {
+        validate_character_image(raw, mime)?;
+    }
+    Ok(())
+}
+
+fn validate_character_image(raw: &str, kind: Option<&str>) -> Result<Vec<u8>, AppError> {
+    if let Some(kind) = kind.map(str::trim).filter(|value| !value.is_empty()) {
+        let lowered = kind.to_ascii_lowercase();
+        if !matches!(
+            lowered.as_str(),
+            "image/jpeg" | "image/jpg" | "image/png" | "image/gif" | "image/webp"
+        ) {
+            return Err(AppError::BadRequest(
+                "Le type du fichier joint n'est pas une image prise en charge.".into(),
+            ));
+        }
+    }
     let payload = raw.split(',').next_back().unwrap_or(raw).trim();
     if payload.len() > 3_400_000 {
         return Err(AppError::BadRequest("L'image est trop lourde.".into()));
@@ -446,12 +491,27 @@ fn decode_image(raw: &str) -> Result<Vec<u8>, AppError> {
     if bytes.is_empty() {
         return Err(AppError::BadRequest("Image vide.".into()));
     }
-    if sniff_image_mime(&bytes).is_none() {
-        return Err(AppError::BadRequest(
-            "Le fichier n'est pas une image prise en charge.".into(),
-        ));
+    let sniffed = sniff_image_mime(&bytes).ok_or_else(|| {
+        AppError::BadRequest("Le fichier n'est pas une image prise en charge.".into())
+    })?;
+    if let Some(kind) = kind.map(str::trim).filter(|value| !value.is_empty()) {
+        let lowered = kind.to_ascii_lowercase();
+        let declared = if lowered == "image/jpg" {
+            "image/jpeg"
+        } else {
+            lowered.as_str()
+        };
+        if declared != sniffed {
+            return Err(AppError::BadRequest(
+                "Le type déclaré ne correspond pas à l'image.".into(),
+            ));
+        }
     }
     Ok(bytes)
+}
+
+fn decode_image(raw: &str) -> Result<Vec<u8>, AppError> {
+    validate_character_image(raw, None)
 }
 
 fn sniff_image_mime(bytes: &[u8]) -> Option<&'static str> {

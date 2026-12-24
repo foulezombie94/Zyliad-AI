@@ -8,6 +8,18 @@ use uuid::Uuid;
 
 const PREVIEW_WINDOW: Duration = Duration::from_secs(60);
 const PREVIEW_MAX: usize = 8;
+const PORTRAIT_WINDOW: Duration = Duration::from_secs(60);
+const PORTRAIT_MAX: usize = 8;
+const MEDIA_JOB_WINDOW: Duration = Duration::from_secs(60);
+const MEDIA_JOB_MAX: usize = 8;
+const EDIT_WINDOW: Duration = Duration::from_secs(60);
+const EDIT_MAX: usize = 8;
+const EDIT_IN_FLIGHT_MAX: usize = 2;
+const SSE_TICKET_TTL: Duration = Duration::from_secs(60);
+
+fn sse_ticket_well_formed(ticket: &str) -> bool {
+    Uuid::parse_str(ticket).is_ok()
+}
 
 #[derive(Clone)]
 pub struct TicketHub {
@@ -15,6 +27,10 @@ pub struct TicketHub {
     sse: Arc<Mutex<HashMap<String, SseTicket>>>,
     editor: Arc<Mutex<HashMap<String, EditorTicket>>>,
     preview: Arc<Mutex<HashMap<Uuid, Vec<Instant>>>>,
+    portrait: Arc<Mutex<HashMap<Uuid, Vec<Instant>>>>,
+    media_job: Arc<Mutex<HashMap<Uuid, Vec<Instant>>>>,
+    edit: Arc<Mutex<HashMap<Uuid, Vec<Instant>>>>,
+    edit_inflight: Arc<Mutex<HashMap<Uuid, usize>>>,
 }
 
 #[derive(Clone)]
@@ -83,25 +99,50 @@ impl TicketHub {
             sse: Arc::new(Mutex::new(HashMap::new())),
             editor: Arc::new(Mutex::new(HashMap::new())),
             preview: Arc::new(Mutex::new(HashMap::new())),
+            portrait: Arc::new(Mutex::new(HashMap::new())),
+            media_job: Arc::new(Mutex::new(HashMap::new())),
+            edit: Arc::new(Mutex::new(HashMap::new())),
+            edit_inflight: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
     pub async fn allow_preview(&self, user_id: Uuid) -> bool {
+        allow_in_window(&self.preview, user_id, PREVIEW_WINDOW, PREVIEW_MAX).await
+    }
+
+    pub async fn allow_portrait(&self, user_id: Uuid) -> bool {
+        allow_in_window(&self.portrait, user_id, PORTRAIT_WINDOW, PORTRAIT_MAX).await
+    }
+
+    pub async fn allow_media_job(&self, user_id: Uuid) -> bool {
+        allow_in_window(&self.media_job, user_id, MEDIA_JOB_WINDOW, MEDIA_JOB_MAX).await
+    }
+
+    pub async fn allow_edit(&self, user_id: Uuid) -> bool {
+        allow_in_window(&self.edit, user_id, EDIT_WINDOW, EDIT_MAX).await
+    }
+
+    pub async fn try_begin_edit(&self, user_id: Uuid) -> bool {
         if user_id.is_nil() {
             return false;
         }
-        let now = Instant::now();
-        let mut guard = self.preview.lock().await;
-        guard.retain(|_, stamps| {
-            stamps.retain(|stamp| now.duration_since(*stamp) < PREVIEW_WINDOW);
-            !stamps.is_empty()
-        });
-        let stamps = guard.entry(user_id).or_default();
-        if stamps.len() >= PREVIEW_MAX {
+        let mut guard = self.edit_inflight.lock().await;
+        let count = guard.entry(user_id).or_insert(0);
+        if *count >= EDIT_IN_FLIGHT_MAX {
             return false;
         }
-        stamps.push(now);
+        *count += 1;
         true
+    }
+
+    pub async fn end_edit(&self, user_id: Uuid) {
+        let mut guard = self.edit_inflight.lock().await;
+        if let Some(count) = guard.get_mut(&user_id) {
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                guard.remove(&user_id);
+            }
+        }
     }
 
     pub async fn issue(
@@ -155,6 +196,13 @@ impl TicketHub {
         access_token: String,
     ) -> String {
         self.cleanup().await;
+        if generation_id.is_nil()
+            || user_id.is_nil()
+            || workspace_id.is_nil()
+            || access_token.is_empty()
+        {
+            return String::new();
+        }
         let ticket = Uuid::new_v4().to_string();
         self.sse.lock().await.insert(
             ticket.clone(),
@@ -163,14 +211,20 @@ impl TicketHub {
                 user_id,
                 workspace_id,
                 access_token,
-                expires: Instant::now() + Duration::from_secs(60),
+                expires: Instant::now() + SSE_TICKET_TTL,
             },
         );
         ticket
     }
 
+    /// Single-use capability: bound to `generation_id`, expires after 60s, and
+    /// removed on redeem so EventSource reconnect cannot replay the same URL.
+    /// Reconnects must request a new `/events-ticket`; the JWT stays server-side.
     pub async fn redeem_sse(&self, ticket: &str, generation_id: Uuid) -> Option<SseTicket> {
         self.cleanup().await;
+        if !sse_ticket_well_formed(ticket) || generation_id.is_nil() {
+            return None;
+        }
         let mut guard = self.sse.lock().await;
         let entry = guard.get(ticket)?;
         if entry.generation_id != generation_id
@@ -235,9 +289,129 @@ impl TicketHub {
             .lock()
             .await
             .retain(|_, ticket| ticket.expires > now);
-        self.preview.lock().await.retain(|_, stamps| {
-            stamps.retain(|stamp| now.duration_since(*stamp) < PREVIEW_WINDOW);
-            !stamps.is_empty()
-        });
+        prune_window(&self.preview, PREVIEW_WINDOW).await;
+        prune_window(&self.portrait, PORTRAIT_WINDOW).await;
+        prune_window(&self.media_job, MEDIA_JOB_WINDOW).await;
+        prune_window(&self.edit, EDIT_WINDOW).await;
+    }
+}
+
+async fn allow_in_window(
+    map: &Mutex<HashMap<Uuid, Vec<Instant>>>,
+    user_id: Uuid,
+    window: Duration,
+    max: usize,
+) -> bool {
+    if user_id.is_nil() {
+        return false;
+    }
+    let now = Instant::now();
+    let mut guard = map.lock().await;
+    guard.retain(|_, stamps| {
+        stamps.retain(|stamp| now.duration_since(*stamp) < window);
+        !stamps.is_empty()
+    });
+    let stamps = guard.entry(user_id).or_default();
+    if stamps.len() >= max {
+        return false;
+    }
+    stamps.push(now);
+    true
+}
+
+async fn prune_window(map: &Mutex<HashMap<Uuid, Vec<Instant>>>, window: Duration) {
+    let now = Instant::now();
+    map.lock().await.retain(|_, stamps| {
+        stamps.retain(|stamp| now.duration_since(*stamp) < window);
+        !stamps.is_empty()
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TicketHub;
+    use std::time::{Duration, Instant};
+    use uuid::Uuid;
+
+    #[tokio::test]
+    async fn sse_ticket_is_bound_to_generation_and_rejects_reuse() {
+        let hub = TicketHub::new();
+        let generation = Uuid::new_v4();
+        let other = Uuid::new_v4();
+        let user = Uuid::new_v4();
+        let workspace = Uuid::new_v4();
+        let ticket = hub
+            .issue_sse(generation, user, workspace, "user-jwt".into())
+            .await;
+        assert!(!ticket.is_empty());
+        assert!(hub.redeem_sse(&ticket, other).await.is_none());
+        let redeemed = hub.redeem_sse(&ticket, generation).await.expect("redeem");
+        assert_eq!(redeemed.generation_id, generation);
+        assert_eq!(redeemed.user_id, user);
+        assert_eq!(redeemed.workspace_id, workspace);
+        assert!(hub.redeem_sse(&ticket, generation).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn sse_reconnect_requires_a_fresh_ticket_for_the_same_generation() {
+        let hub = TicketHub::new();
+        let generation = Uuid::new_v4();
+        let user = Uuid::new_v4();
+        let workspace = Uuid::new_v4();
+        let first = hub
+            .issue_sse(generation, user, workspace, "user-jwt".into())
+            .await;
+        assert!(hub.redeem_sse(&first, generation).await.is_some());
+        assert!(hub.redeem_sse(&first, generation).await.is_none());
+        let second = hub
+            .issue_sse(generation, user, workspace, "user-jwt".into())
+            .await;
+        assert_ne!(first, second);
+        let redeemed = hub
+            .redeem_sse(&second, generation)
+            .await
+            .expect("fresh ticket");
+        assert_eq!(redeemed.generation_id, generation);
+        assert_eq!(redeemed.access_token, "user-jwt");
+        assert!(hub.redeem_sse(&second, generation).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn sse_ticket_expires_and_rejects_malformed_values() {
+        let hub = TicketHub::new();
+        let generation = Uuid::new_v4();
+        let ticket = hub
+            .issue_sse(
+                generation,
+                Uuid::new_v4(),
+                Uuid::new_v4(),
+                "user-jwt".into(),
+            )
+            .await;
+        {
+            let mut guard = hub.sse.lock().await;
+            let entry = guard.get_mut(&ticket).expect("ticket");
+            entry.expires = Instant::now() - Duration::from_secs(1);
+        }
+        assert!(hub.redeem_sse(&ticket, generation).await.is_none());
+        assert!(hub.redeem_sse("not-a-ticket", generation).await.is_none());
+        assert!(hub.redeem_sse("", generation).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn playback_ticket_stays_reusable_for_range_requests() {
+        let hub = TicketHub::new();
+        let asset = Uuid::new_v4();
+        let ticket = hub
+            .issue(
+                asset,
+                Uuid::new_v4(),
+                Uuid::new_v4(),
+                "workspace/asset.mp4".into(),
+                "video/mp4".into(),
+            )
+            .await;
+        assert!(hub.redeem(&ticket, asset).await.is_some());
+        assert!(hub.redeem(&ticket, asset).await.is_some());
     }
 }
