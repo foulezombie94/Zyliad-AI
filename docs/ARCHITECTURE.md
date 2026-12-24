@@ -119,7 +119,7 @@ Les listes UI (Claude, DeepSeek, Nano Banana, Seedream, GPT Image, Wan, Grok Ima
 - Succès : `capture` (montant réel = réservé) et éventuellement `refund` / `adjustment`
 - Échec / annulation : `refund_reservation`
 
-Pas d’intégration Stripe dans le backend. L’UI sait seulement libeller des types d’écriture (`signup`, `purchase`, `topup`) si ces lignes existent déjà en base.
+Pas d’intégration Stripe dans le backend. À l’inscription, `handle_new_user` (défini dans `backend/supabase/core_schema.sql`) crée le profil, le workspace et un grant de 120 crédits. L’UI sait aussi libeller `purchase` / `topup`, mais aucun checkout n’écrit ces lignes aujourd’hui.
 
 ## Éditeur
 

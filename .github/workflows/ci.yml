@@ -76,6 +76,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # LayoutProps and next-env.d.ts are generated into gitignored .next/types.
+      # next typegen writes them without a full production build.
+      - name: Generate Next.js types
+        run: pnpm exec next typegen
+
       - name: Typecheck
         run: pnpm exec tsc --noEmit
 

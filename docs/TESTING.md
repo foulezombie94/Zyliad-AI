@@ -5,7 +5,7 @@ Ce document décrit comment lancer les vérifications locales et ce que la CI Gi
 ## Prérequis
 
 - Rust (toolchain stable), `rustfmt`, Clippy et Cargo
-- Node.js 22 et pnpm 12
+- Node.js 22 et pnpm 12 (la CI utilise Node.js 22 ; Node.js 20+ peut fonctionner en local)
 - FFmpeg dans le `PATH` pour les tests de rendu média
 - Pour Playwright : Chromium via `pnpm exec playwright install chromium`
 
@@ -50,11 +50,12 @@ La CI installe FFmpeg sur `ubuntu-latest` et exécute le test de rendu.
 ```bash
 cd frontend
 pnpm install
+pnpm exec next typegen
 pnpm exec tsc --noEmit
 pnpm lint
 ```
 
-`tsc --noEmit` vérifie les types sans produire de fichiers.
+`next typegen` génère `next-env.d.ts` et les types de routes dans `.next/types` (fichiers ignorés par git). `LayoutProps` n’existe qu’après cette génération, `next dev` ou `next build`. `tsc --noEmit` vérifie ensuite les types sans produire de fichiers.
 
 Le lint ESLint reste non bloquant en CI : des erreurs `react-hooks/set-state-in-effect` préexistantes changeraient le rendu studio/éditeur si on les corrigeait ici.
 
@@ -132,7 +133,7 @@ Le scan de secrets échoue si un `.env`, une clé privée ou un fichier interdit
 Le workflow `.github/workflows/ci.yml` définit :
 
 1. **rust** — `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo build --release`, `cargo test --workspace`, FFmpeg installé
-2. **frontend** — `pnpm exec tsc --noEmit`, lint non bloquant, `pnpm build` avec `NEXT_PUBLIC_*` factices
+2. **frontend** — `pnpm exec next typegen`, puis `pnpm exec tsc --noEmit`, lint non bloquant, `pnpm build` avec `NEXT_PUBLIC_*` factices
 3. **sql-static** — `node scripts/validate-sql.mjs`
 4. **e2e-smoke** — Playwright Chromium sur `/` et `/login`
 5. **audit** — scan de secrets, `cargo audit`, `pnpm audit --prod` (non bloquant)

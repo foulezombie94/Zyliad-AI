@@ -1,3 +1,9 @@
+//! HTTP router for `zyliad-api`: health, account, projects, generations, Ask,
+//! characters, series, assets, webhooks, and editor routes.
+//! Auth is `Authorization: Bearer` via [`auth`]. With `SUPABASE_SECRET_KEY`,
+//! generation work is enqueued on `jobs`; otherwise [`spawn_or_defer`] runs it
+//! in this process.
+
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};

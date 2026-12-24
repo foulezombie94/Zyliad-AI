@@ -9,6 +9,8 @@ Zyliad AI est un studio web pour passer d’un prompt à un film court, puis mon
 3. `/studio` liste le workspace, les crédits et les projets.
 4. Langue FR/EN via le sélecteur (stockage local `zyliad-locale`).
 
+À l’inscription, le trigger SQL `handle_new_user` (défini dans `backend/supabase/core_schema.sql`) crée le profil, le workspace personnel et accorde **120** crédits. Le schéma métier et le schéma éditeur se trouvent dans `backend/supabase/` ; ordre d’application : [MIGRATIONS.md](MIGRATIONS.md).
+
 Catégories studio (`frontend/src/lib/categories.ts`) :
 
 - Séries — `/studio/series`
@@ -38,6 +40,8 @@ Sur la page projet : lecture, annulation, réassemblage, régénération d’un 
 
 ## Crédits
 
+Un compte créé après application de `core_schema.sql` reçoit 120 crédits via `handle_new_user` (`credit_ledger`, type `grant`, clé d’idempotence `signup-grant-…`).
+
 Une génération de projet ou d’épisode exige un solde d’au moins 24 et réserve 24 crédits. Le grand livre est visible dans l’UI. Aucun parcours d’achat n’est implémenté dans le backend de ce dépôt.
 
 ## Séries et personnages
@@ -58,6 +62,8 @@ Stockage :
 
 - médias de **génération** : disque local `STORAGE_DIR`
 - médias **éditeur** : bucket Supabase `editor` si `SUPABASE_SECRET_KEY` est définie et que Storage accepte l’upload ; sinon repli disque `STORAGE_DIR/editor-state`
+
+Les tables et le bucket éditeur sont créés par `backend/supabase/editor_schema.sql`, après `core_schema.sql`.
 
 ## Modèles UI et providers runtime
 
@@ -89,4 +95,4 @@ L’UI production peut afficher une qualité 480p / 720p / 1080p ; cette valeur 
 - Stockage R2 des films
 - Providers image cloud
 - Whisper, Claude, DeepSeek, Seedance, Grok Imagine, HappyHorse comme backends
-- Schéma SQL métier versionné (hors `editor_schema.sql`)
+- Application automatique du SQL au démarrage (les fichiers `core_schema.sql` et `editor_schema.sql` sont dans le dépôt ; l’application reste manuelle)

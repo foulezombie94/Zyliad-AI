@@ -1,3 +1,7 @@
+//! Editor API surface: uploads, JSON documents, export jobs, and the in-process
+//! poller. Storage uses the Supabase `editor` bucket when the service key is
+//! present; otherwise disk fallback under `STORAGE_DIR/editor-state`.
+
 mod disk_fallback;
 mod documents;
 mod export;

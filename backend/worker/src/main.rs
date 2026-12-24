@@ -1,3 +1,7 @@
+//! `zyliad-worker` loop. Requires `SUPABASE_SECRET_KEY`. Claims queued `jobs`
+//! (`generation.run`, `generation.reassemble`, `shot.regenerate`), runs the
+//! reconciler, and processes editor export jobs. Sleeps 15s when the key is absent.
+
 mod jobs;
 mod reconciler;
 

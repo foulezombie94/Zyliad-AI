@@ -1,3 +1,7 @@
+//! Series HTTP handlers: CRUD, character links, episodes, memory, preview,
+//! generation, and episode ideas. Episode generation reserves credits and
+//! uses `spawn_or_defer` the same way project generations do.
+
 use std::sync::Arc;
 
 use axum::extract::{Path, State};

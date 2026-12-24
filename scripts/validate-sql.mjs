@@ -112,6 +112,26 @@ mustMatch(
 );
 mustContain("core_schema.sql", core, "create policy profiles_select_own on public.profiles");
 mustContain("core_schema.sql", core, "create policy notifications_select_own on public.notifications");
+mustContain("core_schema.sql", core, "create policy characters_delete_member on public.characters");
+mustMatch(
+  "core_schema.sql",
+  core,
+  /create policy characters_delete_member[\s\S]*?is_workspace_member\(workspace_id\)/,
+  "characters_delete_member filters by workspace membership",
+);
+mustContain(
+  "core_schema.sql",
+  core,
+  "grant select, insert, update, delete on public.characters to authenticated",
+);
+if (
+  /grant select, insert, update on public\.characters to authenticated/.test(coreBody) &&
+  !coreBody.includes("grant select, insert, update, delete on public.characters to authenticated")
+) {
+  failures.push(
+    "core_schema.sql: authenticated needs GRANT DELETE on characters for delete_character",
+  );
+}
 
 mustContain(
   "editor_schema.sql",

@@ -170,7 +170,7 @@ Indexes: workspace, project, generation, `(generation_id, shot_id)`. RLS: member
 | `created_at` | timestamptz | no | `now()` | |
 | `updated_at` | timestamptz | no | `now()` | |
 
-RLS: member select/insert/update/delete. Grants: `authenticated` SELECT, INSERT, UPDATE; `service_role` ALL. Live `authenticated` has no DELETE grant, so the delete policy cannot succeed for that role until a grant is added.
+RLS: member select/insert/update/delete. Snapshot grants: `authenticated` SELECT, INSERT, UPDATE, DELETE; `service_role` ALL. The API `delete_character` handler deletes as the user JWT, so a fresh install must grant DELETE. Live production still grants `authenticated` only SELECT, INSERT, UPDATE, so the delete policy cannot succeed for that role until a grant is applied on the hosted project.
 
 ### `provider_jobs`
 
@@ -421,11 +421,12 @@ series *—* characters via series_characters
 workspaces 1—* editor_uploads, editor_docs, editor_export_jobs
 ```
 
-## Live grant notes
+## Grant notes
 
-These match production as snapshotted. They are recorded here so a later grant change is intentional.
+Snapshot grants are what a fresh install applies. Live production is recorded separately so a later hosted grant change stays intentional. This documentation task does not ALTER production.
 
-- `characters`: delete policy exists; `authenticated` lacks DELETE.
+- Snapshot `characters`: `authenticated` SELECT, INSERT, UPDATE, DELETE, matching `delete_character` (user JWT) and `characters_delete_member`.
+- Live `characters`: delete policy exists; `authenticated` still lacks DELETE (SELECT, INSERT, UPDATE only). `service_role` has ALL.
 - Series tables: `authenticated` grants only; no `service_role` table grants.
 - `webhook_events`: `service_role` only, RLS with no policies.
 - New public tables are not automatically exposed to the Data API; grants must be explicit.

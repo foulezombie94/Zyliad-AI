@@ -974,9 +974,11 @@ create policy series_memory_update_member on public.series_memory
   with check (is_workspace_member(workspace_id));
 
 -- ---------------------------------------------------------------------------
--- Grants matching the live ACL snapshot.
--- anon has no table grants. webhook_events is service_role only.
--- characters DELETE is allowed by policy but not granted to authenticated.
+-- Grants for a fresh install. anon has no table grants. webhook_events is
+-- service_role only.
+-- authenticated needs DELETE on characters: delete_character uses the user JWT
+-- and characters_delete_member already allows member deletes. Live production
+-- still lacks that GRANT; this snapshot does not ALTER production.
 -- series / episodes / episode_scenes / series_characters / series_memory have
 -- no live service_role table grants.
 -- ---------------------------------------------------------------------------
@@ -984,7 +986,7 @@ create policy series_memory_update_member on public.series_memory
 grant select, insert on public.assets to authenticated;
 grant select, insert, update, delete on public.assets to service_role;
 
-grant select, insert, update on public.characters to authenticated;
+grant select, insert, update, delete on public.characters to authenticated;
 grant select, insert, update, delete on public.characters to service_role;
 
 grant select, insert on public.credit_ledger to authenticated;

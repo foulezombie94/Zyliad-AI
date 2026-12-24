@@ -75,7 +75,7 @@ L’API doit être exposée en HTTPS derrière le reverse-proxy de l’hôte cho
 À faire seulement après choix explicite d’un hôte. Cette liste ne déclenche aucun déploiement.
 
 1. Confirmer qu’aucun manifeste n’existe encore ; écrire l’infra dans un changement dédié, hors de cette CI.
-2. Provisionner un projet Supabase, appliquer le schéma SQL du dépôt, vérifier Auth et Storage (`editor`).
+2. Provisionner un projet Supabase, appliquer `backend/supabase/core_schema.sql` puis `backend/supabase/editor_schema.sql`, vérifier Auth et Storage (`editor`).
 3. Préparer les secrets hors git (`SUPABASE_SECRET_KEY`, clés fournisseurs). Ne pas les mettre dans la CI actuelle.
 4. Choisir `STORAGE_DIR` sur un volume persistant ; prévoir la surveillance d’espace disque.
 5. Installer FFmpeg sur API et worker ; vérifier `ffmpeg -version`.
@@ -90,3 +90,8 @@ L’API doit être exposée en HTTPS derrière le reverse-proxy de l’hôte cho
 14. Ne pas considérer la CI verte comme une preuve de déploiement : elle n’appelle ni Supabase ni l’API démarrée.
 
 Tant que ces points ne sont pas faits sur un hôte réel, le projet reste un lancement local (`pnpm dev`, `cargo run -p zyliad-api`, `cargo run -p zyliad-worker`).
+
+## Reprise
+
+- [ROLLBACK.md](./ROLLBACK.md)
+- [RESTORE.md](./RESTORE.md)

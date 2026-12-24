@@ -21,6 +21,9 @@
 --     is_workspace_member(workspace_id) requires workspace_members.user_id = auth.uid().
 --   * editor_export_jobs policies require user_id = auth.uid().
 --   * editor storage policy uses storage.foldername(storage.objects.name).
+--   * characters: authenticated must have GRANT DELETE so delete_character
+--     (user JWT) can succeed. RLS still limits deletes to workspace members.
+--     User A cannot DELETE User B's characters.
 --
 -- Example session setup on a local Supabase:
 --   select set_config('request.jwt.claim.sub', '<USER_A_UUID>', true);
@@ -60,7 +63,29 @@
 
 -- 7. Repeat steps 1-6 as user B against user A data.
 
+-- 8. Characters DELETE grant + policy (throwaway DB after core_schema.sql):
+-- select privilege_type
+--   from information_schema.role_table_grants
+--  where table_schema = 'public'
+--    and table_name = 'characters'
+--    and grantee = 'authenticated'
+--  order by privilege_type;
+-- expected: DELETE, INSERT, SELECT, UPDATE
+--
+-- As user A, deleting a character in user B's workspace must affect 0 rows:
+-- delete from public.characters where id = '<USER_B_CHARACTER_UUID>';
+-- expected: 0 rows deleted (RLS). User A may delete a character in their own
+-- workspace because authenticated has GRANT DELETE and characters_delete_member.
+
 -- Static policy inventory (safe to compare against pg_policies on a throwaway DB):
 -- select tablename, policyname from pg_policies
 --  where schemaname in ('public', 'storage')
 --  order by tablename, policyname;
+--
+-- Static grant inventory (safe to compare against information_schema on a throwaway DB):
+-- select table_name, grantee, privilege_type
+--   from information_schema.role_table_grants
+--  where table_schema = 'public'
+--    and table_name = 'characters'
+--    and grantee in ('anon', 'authenticated', 'service_role')
+--  order by grantee, privilege_type;

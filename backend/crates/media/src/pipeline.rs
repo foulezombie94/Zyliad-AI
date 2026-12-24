@@ -1,3 +1,7 @@
+//! Generation pipeline: load project, build the story package, produce each
+//! shot (image, video, FFmpeg clip, TTS), assemble the film, then capture
+//! reserved credits. Also handles reassemble, shot regenerate, fail, and cancel.
+
 use serde_json::json;
 use uuid::Uuid;
 use zyliad_core::config::Config;

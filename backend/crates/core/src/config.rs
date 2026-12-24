@@ -1,3 +1,7 @@
+//! Process configuration loaded from the environment (and `.env` / `backend/.env`).
+//! Covers Supabase, API bind, local storage, FFmpeg, CORS, provider keys,
+//! webhook secret, and optional R2 settings.
+
 use std::env;
 use std::path::PathBuf;
 

@@ -1,3 +1,8 @@
+//! `POST /v1/ask`: keyword intent routing for the studio assistant.
+//! Classifies the last user message, then lists credits, projects, or
+//! characters, writes a story, creates a character, or starts a generation.
+//! Replies follow `locale` (`fr` by default).
+
 use std::sync::Arc;
 
 use axum::extract::State;

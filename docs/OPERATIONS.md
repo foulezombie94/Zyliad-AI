@@ -119,3 +119,8 @@ Ce mode convient au développement local. Il ne remplace pas un worker dès que 
 ## CORS
 
 L’API n’autorise **qu’une** origine : `CORS_ORIGIN`. Si la valeur n’est pas un en-tête HTTP valide, le repli est `http://localhost:3000`. Méthodes : GET, HEAD, POST, PATCH, DELETE, OPTIONS.
+
+## Reprise
+
+- [ROLLBACK.md](./ROLLBACK.md)
+- [RESTORE.md](./RESTORE.md)

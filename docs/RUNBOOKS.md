@@ -97,4 +97,9 @@ Ne jamais journaliser le jeton Bearer ni `SUPABASE_SECRET_KEY`.
 4. Vérifier dans Supabase que le profil / trigger de création de workspace a bien créé une ligne pour cet utilisateur, et que le jeton correspond au bon projet.
 5. Un 401 préalable (`Session invalide.`) empêche d’atteindre cette étape : corriger l’auth d’abord.
 
-Ce runbook ne crée pas le workspace à la main dans le code applicatif : la création dépend du schéma et des triggers Supabase déjà en place.
+Ce runbook ne crée pas le workspace à la main dans le code applicatif. Sur un projet neuf, appliquer d’abord `backend/supabase/core_schema.sql` (trigger `handle_new_user`), puis `backend/supabase/editor_schema.sql`. Voir [MIGRATIONS.md](./MIGRATIONS.md).
+
+## Reprise
+
+- [ROLLBACK.md](./ROLLBACK.md)
+- [RESTORE.md](./RESTORE.md)
