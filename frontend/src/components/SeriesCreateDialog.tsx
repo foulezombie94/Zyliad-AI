@@ -444,12 +444,7 @@ export function SeriesCreateDialog({
                         }}
                       />
                     </div>
-                  ) : (
-                    <div className="rounded-xl bg-[#101114] px-3 py-2 text-[11px] text-[#9a9a9a] ring-1 ring-white/[0.06] sm:text-xs">
-                      <span className="font-medium text-white">{selectedTheme.name} — </span>
-                      {locale === "en" ? selectedTheme.hintEn : selectedTheme.hintFr}
-                    </div>
-                  )}
+                  ) : null}
                 </div>
               ) : null}
 
