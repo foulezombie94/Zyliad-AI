@@ -140,17 +140,17 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
   ];
 
   return (
-    <div className={compact ? "px-4 py-4 sm:px-5 sm:py-5" : "mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-8"}>
+    <div className={cn("zy-credits-panel", compact ? "px-4 py-4 sm:px-5 sm:py-5" : "mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-8")}>
       {/* Hero: promise + live balance */}
       <section
         className={cn(
-          "relative overflow-hidden rounded-3xl bg-[#101114] ring-1 ring-white/[0.07]",
+          "relative overflow-hidden rounded-3xl bg-[#ffffff] ring-1 ring-[#1c1c19]/[0.07]",
           compact ? "p-4 sm:p-5" : "p-5 sm:p-7 md:p-8",
         )}
       >
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-[#d1fe17]/[0.09] blur-3xl"
+          className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-[#f4f9dd] blur-3xl"
         />
         <div
           className={cn(
@@ -159,12 +159,12 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
           )}
         >
           <div className="max-w-xl">
-            <p className="text-[11px] font-medium tracking-[0.18em] text-[#828282] uppercase">
+            <p className="text-[11px] font-medium tracking-[0.18em] text-[#6b6c66] uppercase">
               {t.paywallEyebrow}
             </p>
             <h1
               className={cn(
-                "hf-display mt-2 font-semibold tracking-tight text-white uppercase",
+                "hf-display mt-2 font-semibold tracking-tight text-[#1c1c19] uppercase",
                 compact
                   ? "text-2xl leading-tight sm:text-3xl"
                   : "text-3xl leading-[1.05] sm:text-4xl md:text-5xl",
@@ -174,15 +174,15 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
             </h1>
             <p
               className={cn(
-                "mt-2.5 text-[#9a9a9a]",
+                "mt-2.5 text-[#6b6c66]",
                 compact ? "text-xs leading-5" : "text-sm leading-6 md:text-base",
               )}
             >
               {t.paywallHeroBody}
             </p>
             <div className="mt-3.5 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1 text-[11px] text-[#b8b8b8] ring-1 ring-white/[0.06]">
-                <Sparkles size={12} className="text-[#d1fe17]" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1c1c19]/[0.05] px-2.5 py-1 text-[11px] text-[#55564f] ring-1 ring-[#1c1c19]/[0.06]">
+                <Sparkles size={12} className="text-[#55750a]" />
                 {t.promo}
               </span>
             </div>
@@ -190,43 +190,43 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
 
           <div
             className={cn(
-              "shrink-0 rounded-2xl bg-[#0a0b0c]/80 ring-1 ring-white/[0.08] backdrop-blur",
+              "shrink-0 rounded-2xl bg-[#ffffff]/85 ring-1 ring-[#1c1c19]/[0.08] backdrop-blur",
               compact ? "p-4" : "p-4 sm:p-5 lg:min-w-[270px]",
             )}
           >
             <div className="flex items-center justify-between gap-4">
-              <p className="text-[11px] font-medium tracking-[0.16em] text-[#8a8a8a] uppercase">
+              <p className="text-[11px] font-medium tracking-[0.16em] text-[#6b6c66] uppercase">
                 {t.paywallBalance}
               </p>
-              <span className="grid size-8 place-items-center rounded-lg bg-[#d1fe17]/10 text-[#d1fe17] ring-1 ring-[#d1fe17]/25">
+              <span className="grid size-8 place-items-center rounded-lg bg-[#eaf3c4] text-[#55750a] ring-1 ring-[#1c1c19]/14">
                 <Coins size={15} />
               </span>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               {loading ? (
-                <Skeleton className="h-9 w-24 rounded-lg bg-white/[0.08]" />
+                <Skeleton className="h-9 w-24 rounded-lg bg-[#1c1c19]/[0.08]" />
               ) : (
                 <span
                   className={cn(
-                    "hf-display font-semibold leading-none tracking-tight text-white",
+                    "hf-display font-semibold leading-none tracking-tight text-[#1c1c19]",
                     compact ? "text-4xl" : "text-5xl",
                   )}
                 >
                   {balance.toLocaleString(numberLocale)}
                 </span>
               )}
-              <span className="text-sm font-medium text-[#9a9a9a]">{t.creditsTitle}</span>
+              <span className="text-sm font-medium text-[#6b6c66]">{t.creditsTitle}</span>
             </div>
-            <div className="mt-3 border-t border-white/[0.07] pt-2.5 text-xs text-[#a3a3a3]">
+            <div className="mt-3 border-t border-[#1c1c19]/[0.07] pt-2.5 text-xs text-[#6b6c66]">
               {loading ? (
-                <Skeleton className="h-4 w-44 rounded bg-white/[0.06]" />
+                <Skeleton className="h-4 w-44 rounded bg-[#1c1c19]/[0.06]" />
               ) : (
                 <p>
-                  <span className="font-semibold text-[#d1fe17]">≈ {videosInBalance}</span>{" "}
+                  <span className="font-semibold text-[#55750a]">≈ {videosInBalance}</span>{" "}
                   {t.paywallBalanceApprox}
                 </p>
               )}
-              <p className="mt-1 text-[11px] leading-5 text-[#7f7f7f]">{t.creditsCost}</p>
+              <p className="mt-1 text-[11px] leading-5 text-[#6b6c66]">{t.creditsCost}</p>
             </div>
           </div>
         </div>
@@ -239,13 +239,13 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
           return (
             <div
               key={benefit.title}
-              className="rounded-2xl bg-[#101114] p-4 ring-1 ring-white/[0.06]"
+              className="rounded-2xl bg-[#ffffff] p-4 ring-1 ring-[#1c1c19]/[0.06]"
             >
-              <span className="grid size-9 place-items-center rounded-xl bg-[#d1fe17]/10 text-[#d1fe17] ring-1 ring-[#d1fe17]/20">
+              <span className="grid size-9 place-items-center rounded-xl bg-[#eaf3c4] text-[#55750a] ring-1 ring-[#1c1c19]/12">
                 <Icon size={16} />
               </span>
-              <h2 className="mt-3 text-sm font-semibold text-white">{benefit.title}</h2>
-              <p className="mt-1 text-xs leading-5 text-[#8a8a8a]">{benefit.body}</p>
+              <h2 className="mt-3 text-sm font-semibold text-[#1c1c19]">{benefit.title}</h2>
+              <p className="mt-1 text-xs leading-5 text-[#6b6c66]">{benefit.body}</p>
             </div>
           );
         })}
@@ -254,18 +254,18 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
       {/* Plans */}
       <div className={compact ? "mt-6" : "mt-9"}>
         <div>
-          <p className="text-[11px] font-medium tracking-[0.18em] text-[#828282] uppercase">
+          <p className="text-[11px] font-medium tracking-[0.18em] text-[#6b6c66] uppercase">
             {t.paywallPlansEyebrow}
           </p>
           <h2
             className={cn(
-              "hf-display mt-1 font-semibold uppercase tracking-tight text-white",
+              "hf-display mt-1 font-semibold uppercase tracking-tight text-[#1c1c19]",
               compact ? "text-xl" : "text-2xl md:text-3xl",
             )}
           >
             {t.paywallPlansTitle}
           </h2>
-          <p className="mt-1 text-xs text-[#8a8a8a] sm:text-sm">{t.paywallPlansLead}</p>
+          <p className="mt-1 text-xs text-[#6b6c66] sm:text-sm">{t.paywallPlansLead}</p>
         </div>
 
         <div className={cn("grid gap-3 sm:grid-cols-3", compact ? "mt-4" : "mt-5")}>
@@ -277,12 +277,12 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
                 className={cn(
                   "relative flex flex-col overflow-hidden rounded-2xl p-4 ring-1 sm:p-5",
                   plan.featured
-                    ? "bg-[linear-gradient(160deg,rgba(209,254,23,0.14),rgba(16,17,20,0.92)_46%)] ring-[#d1fe17]/60"
-                    : "bg-[#101114] ring-white/[0.07]",
+                    ? "bg-[linear-gradient(160deg,#f3fad2,#ffffff_46%)] ring-[#1c1c19]/42"
+                    : "bg-[#ffffff] ring-[#1c1c19]/[0.07]",
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="hf-display text-lg font-semibold tracking-tight text-white uppercase">
+                  <h3 className="hf-display text-lg font-semibold tracking-tight text-[#1c1c19] uppercase">
                     {plan.name}
                   </h3>
                   {plan.tag ? (
@@ -291,8 +291,8 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
                       className={cn(
                         "rounded-md border-transparent px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase",
                         plan.featured
-                          ? "bg-[#d1fe17] text-[#111316]"
-                          : "bg-white/[0.06] text-[#a3a3a3]",
+                          ? "bg-[#d1fe17] text-[#1c1c19]"
+                          : "bg-[#1c1c19]/[0.06] text-[#6b6c66]",
                       )}
                     >
                       {plan.tag}
@@ -300,24 +300,24 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
                   ) : null}
                 </div>
 
-                <p className="mt-3 text-base font-semibold text-white">{plan.creditsLabel}</p>
-                <p className="mt-1 text-xs text-[#9a9a9a]">
+                <p className="mt-3 text-base font-semibold text-[#1c1c19]">{plan.creditsLabel}</p>
+                <p className="mt-1 text-xs text-[#6b6c66]">
                   ≈ {videos} {plan.monthly ? t.paywallVideosMonth : t.paywallVideos}
                 </p>
 
-                <ul className="mt-4 space-y-1.5 text-xs text-[#a3a3a3]">
+                <ul className="mt-4 space-y-1.5 text-xs text-[#6b6c66]">
                   <li className="flex items-start gap-2">
-                    <Check size={13} className="mt-0.5 shrink-0 text-[#d1fe17]" />
+                    <Check size={13} className="mt-0.5 shrink-0 text-[#55750a]" />
                     <span>{t.planStudio}</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <Check size={13} className="mt-0.5 shrink-0 text-[#d1fe17]" />
+                    <Check size={13} className="mt-0.5 shrink-0 text-[#55750a]" />
                     <span>{t.planCategories}</span>
                   </li>
                 </ul>
 
                 <div className="mt-auto pt-5">
-                  <p className="mb-2 text-[11px] text-[#7f7f7f]">
+                  <p className="mb-2 text-[11px] text-[#6b6c66]">
                     {plan.monthly ? t.paywallPricePending : t.paywallBasicNote}
                   </p>
                   <button
@@ -326,10 +326,10 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
                     className={cn(
                       "flex h-10 w-full cursor-default items-center justify-center rounded-xl text-xs font-semibold",
                       plan.current
-                        ? "bg-white/[0.06] text-white ring-1 ring-white/10"
+                        ? "bg-[#1c1c19]/[0.06] text-[#1c1c19] ring-1 ring-[#1c1c19]/10"
                         : plan.featured
-                          ? "bg-[#d1fe17] text-[#111316] opacity-75"
-                          : "bg-white/[0.08] text-white ring-1 ring-white/10",
+                          ? "bg-[#d1fe17] text-[#1c1c19] opacity-75"
+                          : "bg-[#1c1c19]/[0.08] text-[#1c1c19] ring-1 ring-[#1c1c19]/10",
                     )}
                   >
                     {plan.cta}
@@ -342,11 +342,11 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
 
         <div
           className={cn(
-            "flex items-start gap-2.5 rounded-xl bg-[#101114] px-3.5 py-3 text-xs leading-5 text-[#9a9a9a] ring-1 ring-white/[0.06]",
+            "flex items-start gap-2.5 rounded-xl bg-[#ffffff] px-3.5 py-3 text-xs leading-5 text-[#6b6c66] ring-1 ring-[#1c1c19]/[0.06]",
             compact ? "mt-3" : "mt-4",
           )}
         >
-          <Info size={14} className="mt-0.5 shrink-0 text-[#d1fe17]" />
+          <Info size={14} className="mt-0.5 shrink-0 text-[#55750a]" />
           <p>{t.paywallBillingNote}</p>
         </div>
       </div>
@@ -355,13 +355,13 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
       <div className={compact ? "mt-6" : "mt-9"}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <History size={15} className="text-[#828282]" />
-            <h2 className="text-sm font-medium text-white">
+            <History size={15} className="text-[#6b6c66]" />
+            <h2 className="text-sm font-medium text-[#1c1c19]">
               {isEn ? "Credits history" : "Historique des crédits"}
             </h2>
           </div>
           {!loading && ledger.length > 0 ? (
-            <span className="text-xs text-[#828282]">
+            <span className="text-xs text-[#6b6c66]">
               {ledger.length} {isEn ? "entries" : "mouvements"}
             </span>
           ) : null}
@@ -370,11 +370,11 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
         {loading ? (
           <div className="space-y-2">
             {Array.from({ length: 3 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-14 rounded-xl bg-white/[0.05]" />
+              <Skeleton key={idx} className="h-14 rounded-xl bg-[#1c1c19]/[0.05]" />
             ))}
           </div>
         ) : ledger.length === 0 ? (
-          <div className="rounded-xl bg-[#101114] px-4 py-8 text-center text-xs text-[#828282] ring-1 ring-white/[0.06]">
+          <div className="rounded-xl bg-[#ffffff] px-4 py-8 text-center text-xs text-[#6b6c66] ring-1 ring-[#1c1c19]/[0.06]">
             {isEn ? "No credit activity yet." : "Aucun mouvement de crédits pour le moment."}
           </div>
         ) : (
@@ -385,17 +385,17 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
               return (
                 <div
                   key={entry.id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-[#101114] px-3.5 py-2.5 ring-1 ring-white/[0.06]"
+                  className="flex items-center justify-between gap-3 rounded-xl bg-[#ffffff] px-3.5 py-2.5 ring-1 ring-[#1c1c19]/[0.06]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span
                       className={cn(
                         "grid size-8 shrink-0 place-items-center rounded-lg",
                         positive
-                          ? "bg-[#d1fe17]/10 text-[#d1fe17]"
+                          ? "bg-[#eaf3c4] text-[#55750a]"
                           : negative
-                            ? "bg-[#ff005b]/10 text-[#ff6b8f]"
-                            : "bg-white/[0.05] text-[#828282]",
+                            ? "bg-[#fde8ee] text-[#b5104a]"
+                            : "bg-[#1c1c19]/[0.05] text-[#6b6c66]",
                       )}
                     >
                       {positive ? (
@@ -407,10 +407,10 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
                       )}
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-white">
+                      <div className="truncate text-sm font-medium text-[#1c1c19]">
                         {formatLedgerType(entry.entry_type, locale)}
                       </div>
-                      <div className="text-[11px] text-[#828282]">
+                      <div className="text-[11px] text-[#6b6c66]">
                         {new Date(entry.created_at).toLocaleString(numberLocale)}
                       </div>
                     </div>
@@ -420,15 +420,15 @@ export function CreditsPanel({ compact = false }: { compact?: boolean }) {
                       className={cn(
                         "font-semibold",
                         positive
-                          ? "text-[#d1fe17]"
+                          ? "text-[#55750a]"
                           : negative
-                            ? "text-[#ff6b8f]"
-                            : "text-[#9a9a9a]",
+                            ? "text-[#b5104a]"
+                            : "text-[#6b6c66]",
                       )}
                     >
                       {positive ? `+${entry.amount}` : entry.amount}
                     </div>
-                    <div className="text-[11px] text-[#828282]">
+                    <div className="text-[11px] text-[#6b6c66]">
                       {t.ledgerBalance} {entry.balance_after}
                     </div>
                   </div>

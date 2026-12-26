@@ -11,25 +11,28 @@ import {
   type ReactNode,
 } from "react";
 import {
-  BellRing,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  ChevronsUpDown,
-  Coins,
-  Command,
-  Ellipsis,
-  FilePlay,
-  House,
-  PanelLeft,
-  PanelLeftOpen,
-  Plus,
-  Search,
-  Settings2,
-  Sparkles,
-  SquarePen,
-  Star,
-} from "lucide-react";
+  BellIcon,
+  CameraIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CoinIcon,
+  EditIcon,
+  FilmIcon,
+  HomeIcon,
+  ImagesIcon,
+  LayersIcon,
+  LogoutIcon,
+  MoreHorizontalIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  SidebarIcon,
+  SparklesIcon,
+  StarIcon,
+  UsersIcon,
+  VideoIcon,
+} from "@pixelitup/react";
 import {
   Dialog,
   DialogContent,
@@ -45,25 +48,22 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLanguage } from "@/components/LanguageProvider";
-import { StudioGlyph } from "@/components/StudioGlyph";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { StudioSearch } from "@/components/StudioSearch";
 import { StudioSettings, type SettingsSection } from "@/components/StudioSettings";
 import { api } from "@/lib/api";
 import { categoryNavLabel, mainCategories } from "@/lib/categories";
 import { signOutAndClear } from "@/lib/logoutCleanup";
-import {
-  categoryIcons,
-  categoryTones,
-  type CategorySlug,
-} from "@/lib/studio-icons";
+import type { CategorySlug } from "@/lib/studio-icons";
 import type { MeResponse, NotificationItem, Project } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "zyliad-sidebar";
 const LEGACY_STORAGE_KEY = "zyliad-notion-sidebar";
-const MIN_WIDTH = 208;
-const MAX_WIDTH = 300;
-const DEFAULT_WIDTH = 228;
+const MIN_WIDTH = 232;
+const MAX_WIDTH = 332;
+const DEFAULT_WIDTH = 288;
+const LEGACY_DEFAULT_WIDTHS = [228, 300];
 
 type SidebarPrefs = {
   width: number;
@@ -101,13 +101,14 @@ function readPrefs(): SidebarPrefs {
       window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return withFavoritesSection(defaultPrefs);
     const parsed = { ...defaultPrefs, ...JSON.parse(raw) } as SidebarPrefs;
-    return withFavoritesSection({
-      ...parsed,
-      width: Math.min(
-        MAX_WIDTH,
-        Math.max(MIN_WIDTH, parsed.width === 300 ? DEFAULT_WIDTH : parsed.width || DEFAULT_WIDTH),
-      ),
-    });
+    const storedWidth = Number(parsed.width) || DEFAULT_WIDTH;
+    // Older builds used a 228px default (up to 300px); move that default to the
+    // Mistral-style 288px rail while keeping every custom width intact.
+    const width =
+      LEGACY_DEFAULT_WIDTHS.includes(storedWidth) || storedWidth === 0
+        ? DEFAULT_WIDTH
+        : Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, storedWidth));
+    return withFavoritesSection({ ...parsed, width });
   } catch {
     return withFavoritesSection(defaultPrefs);
   }
@@ -116,6 +117,98 @@ function readPrefs(): SidebarPrefs {
 function writePrefs(prefs: SidebarPrefs) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
   window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+}
+
+function workspaceInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "Z";
+  const letters =
+    parts.length === 1 ? parts[0].slice(0, 2) : `${parts[0][0]}${parts[1][0]}`;
+  return letters.toUpperCase();
+}
+
+const Z_ROWS = [
+  "11111111",
+  "00000110",
+  "00001100",
+  "00011000",
+  "00110000",
+  "01100000",
+  "11000000",
+  "11111111",
+];
+
+function PixelZ() {
+  return (
+    <svg viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true" focusable="false" fill="currentColor">
+      {Z_ROWS.flatMap((row, y) =>
+        [...row].map((cell, x) =>
+          cell === "1" ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" /> : null,
+        ),
+      )}
+    </svg>
+  );
+}
+
+const PIXEL_METER = ["#f9b000", "#fb8c00", "#f7650a", "#ef3a16", "#e11d2e"];
+
+function PixelMeter() {
+  return (
+    <span className="zy-sb-meter" aria-hidden="true">
+      {PIXEL_METER.map((color) => (
+        <span key={color} style={{ background: color }} />
+      ))}
+    </span>
+  );
+}
+
+/** Pixel-art icon set for the sidebar (16x16 grid), shared with the landing. */
+const STUDIO_PIXEL_ICONS = {
+  home: HomeIcon,
+  credits: CoinIcon,
+  ask: SparklesIcon,
+  search: SearchIcon,
+  inbox: BellIcon,
+  sidebar: SidebarIcon,
+  series: LayersIcon,
+  video: VideoIcon,
+  production: CameraIcon,
+  edit: EditIcon,
+  characters: UsersIcon,
+  content: ImagesIcon,
+  film: FilmIcon,
+  plus: PlusIcon,
+  star: StarIcon,
+  more: MoreHorizontalIcon,
+  settings: SettingsIcon,
+  check: CheckIcon,
+  logout: LogoutIcon,
+  chevronDown: ChevronDownIcon,
+  chevronRight: ChevronRightIcon,
+} as const;
+
+type StudioPixelIconName = keyof typeof STUDIO_PIXEL_ICONS;
+
+const CATEGORY_PIXEL_ICON: Record<CategorySlug, StudioPixelIconName> = {
+  series: "series",
+  video: "video",
+  production: "production",
+  edit: "edit",
+  characters: "characters",
+  content: "content",
+};
+
+function StudioPixelIcon({
+  name,
+  size = 16,
+  className,
+}: {
+  name: StudioPixelIconName;
+  size?: number;
+  className?: string;
+}) {
+  const Icon = STUDIO_PIXEL_ICONS[name];
+  return <Icon size={size} animate={false} className={className} />;
 }
 
 export function ZyliadSidebar({
@@ -142,7 +235,6 @@ export function ZyliadSidebar({
   const [inboxOpen, setInboxOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [peek, setPeek] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const resizing = useRef(false);
 
   useEffect(() => {
@@ -221,6 +313,7 @@ export function ZyliadSidebar({
   }, []);
 
   const workspaceName = me?.display_name || "Studio Zyliad";
+  const hasUnread = notifications.some((item) => !item.read_at);
   const favoriteItems = mainCategories.filter((item) =>
     prefs.favorites.includes(item.slug),
   );
@@ -255,94 +348,75 @@ export function ZyliadSidebar({
     });
   }
 
-  const visible = !prefs.collapsed || peek || mobileOpen;
-
   const sidebar = (
     <aside
-      className={cn(
-        "relative flex h-full flex-col overflow-hidden bg-[#202020] text-[#d4d4d4]",
-        prefs.collapsed && peek && "fixed inset-y-0 left-0 z-50 shadow-2xl",
-      )}
+      className={cn("zy-sb relative flex h-full flex-col overflow-hidden", prefs.collapsed && peek && "zy-sb-peek fixed inset-y-0 left-0 z-50")}
       style={{ width: prefs.width }}
       onMouseLeave={() => {
         if (prefs.collapsed) setPeek(false);
       }}
     >
-      <div className="flex h-11 items-center gap-1 px-2">
+      <div className="zy-sb-head">
         <Link
           href="/studio"
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 hover:bg-white/[0.055]"
+          className="zy-sb-brand"
+          aria-label="Zyliad Studio"
         >
-          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[6px] bg-[#d1fe17] text-[11px] font-bold text-[#1a1a1a]">
-            Z
+          <span className="zy-sb-logo" aria-hidden="true">
+            <PixelZ />
           </span>
-          <span className="truncate text-[14px] font-semibold text-[#f1f1f1]">
-            Zyliad
-          </span>
+          <span className="zy-sb-brand-text">Studio</span>
         </Link>
-        <button
-          type="button"
-          aria-label={t.inbox}
-          onClick={() => setInboxOpen(true)}
-          className="grid h-7 w-7 place-items-center rounded-md text-[#c4c4c4] hover:bg-white/[0.055] hover:text-white"
-        >
-          <BellRing size={16} strokeWidth={2} />
-        </button>
-        <button
-          type="button"
-          aria-label={t.newPage}
-          onClick={() => router.push("/studio/production")}
-          className="grid h-7 w-7 place-items-center rounded-md text-[#c4c4c4] hover:bg-white/[0.055] hover:text-white"
-        >
-          <SquarePen size={16} strokeWidth={2} />
-        </button>
-        <button
-          type="button"
-          aria-label={t.collapseSidebar}
-          onClick={() => persist({ ...prefs, collapsed: true })}
-          className="grid h-7 w-7 place-items-center rounded-md text-[#c4c4c4] hover:bg-white/[0.055] hover:text-white"
-        >
-          <PanelLeft size={16} strokeWidth={2} />
-        </button>
+        <div className="zy-sb-head-actions">
+          <button
+            type="button"
+            aria-label={t.search}
+            onClick={() => setSearchOpen(true)}
+            className="zy-sb-iconbtn"
+          >
+            <StudioPixelIcon name="search" />
+          </button>
+          <button
+            type="button"
+            aria-label={t.inbox}
+            onClick={() => setInboxOpen(true)}
+            className="zy-sb-iconbtn"
+          >
+            <StudioPixelIcon name="inbox" />
+            {hasUnread && <span className="zy-sb-dot" aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            aria-label={t.collapseSidebar}
+            onClick={() => persist({ ...prefs, collapsed: true })}
+            className="zy-sb-iconbtn"
+          >
+            <StudioPixelIcon name="sidebar" />
+          </button>
+        </div>
       </div>
 
-      <div className="px-2 pt-1">
+      <nav className="zy-sb-scroll" aria-label={t.studio}>
         <NavRow
-          icon={Search}
-          label={t.search}
-          hint={
-            <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#7a7a7a]">
-              <Command size={11} strokeWidth={2} />
-              K
-            </span>
-          }
-          onClick={() => setSearchOpen(true)}
-        />
-      </div>
-
-      <div className="px-2 pt-2 pb-1">
-        <NavRow
-          icon={House}
+          icon="home"
           label={t.home}
           href="/studio"
           active={pathname === "/studio"}
         />
         <NavRow
-          icon={Coins}
+          icon="credits"
           label={t.credits}
           href="/studio/credits"
           active={pathname === "/studio/credits"}
           trailing={credits ?? me?.credits}
         />
         <NavRow
-          icon={Sparkles}
+          icon="ask"
           label={t.askTitle}
           href="/studio/ask"
           active={pathname === "/studio/ask" || pathname.startsWith("/studio/ask/")}
         />
-      </div>
 
-      <div className="studio-scroll min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-3">
         {favoriteItems.length > 0 && (
           <Section
             title={t.favorites}
@@ -354,8 +428,7 @@ export function ZyliadSidebar({
                 key={item.slug}
                 href={item.href}
                 label={categoryNavLabel(item, locale)}
-                icon={categoryIcons[item.slug as CategorySlug]}
-                tone={categoryTones[item.slug as CategorySlug]}
+                icon={CATEGORY_PIXEL_ICON[item.slug as CategorySlug]}
                 active={pathname === item.href || pathname.startsWith(`${item.href}/`)}
                 favorite
                 onFavorite={() => toggleFavorite(item.slug)}
@@ -371,17 +444,14 @@ export function ZyliadSidebar({
           onAdd={() => router.push("/studio/production")}
         >
           {studioItems.length === 0 ? (
-            <p className="px-2 py-1 text-[12px] text-[#9b9b9b]">
-              {t.allInFavorites}
-            </p>
+            <p className="zy-sb-empty">{t.allInFavorites}</p>
           ) : (
             studioItems.map((item) => (
               <PageRow
                 key={item.slug}
                 href={item.href}
                 label={categoryNavLabel(item, locale)}
-                icon={categoryIcons[item.slug as CategorySlug]}
-                tone={categoryTones[item.slug as CategorySlug]}
+                icon={CATEGORY_PIXEL_ICON[item.slug as CategorySlug]}
                 active={pathname === item.href || pathname.startsWith(`${item.href}/`)}
                 favorite={false}
                 onFavorite={() => toggleFavorite(item.slug)}
@@ -400,10 +470,12 @@ export function ZyliadSidebar({
             <button
               type="button"
               onClick={() => router.push("/studio/production")}
-              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[14px] text-[#9b9b9b] hover:bg-white/[0.055]"
+              className="zy-sb-row zy-sb-row-muted"
             >
-              <Plus size={14} strokeWidth={1.9} />
-              {t.createFilm}
+              <span className="zy-sb-row-icon">
+                <StudioPixelIcon name="plus" />
+              </span>
+              <span className="zy-sb-row-label">{t.createFilm}</span>
             </button>
           ) : (
             projects.map((project) => (
@@ -411,63 +483,72 @@ export function ZyliadSidebar({
                 key={project.id}
                 href={`/studio/projects/${project.id}`}
                 label={project.title}
-                icon={FilePlay}
-                tone="sky"
+                icon="film"
                 active={pathname === `/studio/projects/${project.id}`}
               />
             ))
           )}
         </Section>
-      </div>
+      </nav>
 
-      <div className="shrink-0 border-t border-white/[0.06] px-2 pt-2 pb-3">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="flex h-10 w-full items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2 text-left hover:bg-white/[0.055]"
+      <div className="zy-sb-foot">
+        <Link href="/studio/credits" className="zy-sb-credits">
+          <StudioPixelIcon name="credits" size={20} className="zy-sb-credits-icon" />
+          <span className="zy-sb-credits-label">{t.credits}</span>
+          <PixelMeter />
+        </Link>
+
+        <div className="zy-sb-account-row">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="zy-sb-ws">
+                <span className="zy-sb-avatar" aria-hidden="true">
+                  {workspaceInitials(workspaceName)}
+                </span>
+                <span className="zy-sb-ws-copy">
+                  <span className="zy-sb-ws-name">{workspaceName}</span>
+                  <span className="zy-sb-ws-sub">{me?.email ?? t.account}</span>
+                </span>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="top"
+              align="start"
+              sideOffset={8}
+              className="zy-sb-menu zy-sb-ws-menu"
             >
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[6px] bg-[#d1fe17] text-[11px] font-bold text-[#1a1a1a]">
-                Z
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#f1f1f1]">
-                {workspaceName}
-              </span>
-              <ChevronsUpDown size={14} strokeWidth={2} className="shrink-0 text-[#b0b0b0]" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side="top"
-            align="start"
-            className="w-[var(--radix-dropdown-menu-trigger-width)] border-white/10 bg-[#252525] text-[#d4d4d4]"
-          >
-            <DropdownMenuLabel className="text-[12px] font-normal text-[#9b9b9b]">
-              {me?.email ?? t.account}
-            </DropdownMenuLabel>
-            <DropdownMenuItem className="gap-2">
-              <span className="grid h-5 w-5 place-items-center rounded-[5px] bg-[#d1fe17] text-[10px] font-bold text-[#1a1a1a]">
-                Z
-              </span>
-              <span className="flex-1 truncate">{workspaceName}</span>
-              <Check size={14} strokeWidth={2} className="text-[#d1fe17]" />
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-white/10" />
-            <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
-              <Settings2 size={14} strokeWidth={1.9} />
-              {t.settings}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => router.push("/studio/credits")}>
-              <Coins size={14} strokeWidth={1.9} />
-              {t.credits}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => router.push("/studio/production")}>
-              <Plus size={14} strokeWidth={1.9} />
-              {t.newProduction}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-white/10" />
-            <DropdownMenuItem onClick={logout}>{t.logout}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <DropdownMenuLabel className="zy-sb-menu-label">
+                {me?.email ?? t.account}
+              </DropdownMenuLabel>
+              <DropdownMenuItem className="zy-sb-ws-current">
+                <span className="zy-sb-avatar zy-sb-avatar-sm" aria-hidden="true">
+                  {workspaceInitials(workspaceName)}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{workspaceName}</span>
+                <StudioPixelIcon name="check" className="zy-sb-check" />
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="zy-sb-menu-sep" />
+              <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+                <StudioPixelIcon name="settings" />
+                {t.settings}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push("/studio/credits")}>
+                <StudioPixelIcon name="credits" />
+                {t.credits}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push("/studio/production")}>
+                <StudioPixelIcon name="plus" />
+                {t.newProduction}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="zy-sb-menu-sep" />
+              <DropdownMenuItem onClick={logout}>
+                <StudioPixelIcon name="logout" />
+                {t.logout}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <ThemeToggle placement="sidebar" />
+        </div>
       </div>
 
       <button
@@ -477,7 +558,7 @@ export function ZyliadSidebar({
           event.preventDefault();
           resizing.current = true;
         }}
-        className="absolute inset-y-0 right-0 w-1 cursor-col-resize hover:bg-[#d1fe17]/40"
+        className="zy-sb-resize"
       />
     </aside>
   );
@@ -493,8 +574,8 @@ export function ZyliadSidebar({
 
       <div
         className={cn(
-          "relative hidden h-full shrink-0 border-r border-white/[0.06] transition-[width] duration-200 lg:block",
-          prefs.collapsed && !peek ? "w-0 overflow-hidden border-r-0" : "",
+          "relative hidden h-full shrink-0 transition-[width] duration-200 ease-out lg:block",
+          prefs.collapsed && !peek ? "w-0 overflow-hidden" : "",
         )}
         style={{ width: prefs.collapsed && !peek ? 0 : prefs.collapsed && peek ? 0 : prefs.width }}
       >
@@ -576,39 +657,33 @@ export function ZyliadSidebar({
 }
 
 function NavRow({
-  icon: Icon,
+  icon,
   label,
   href,
   active,
-  hint,
   trailing,
   onClick,
 }: {
-  icon: typeof House;
+  icon: StudioPixelIconName;
   label: string;
   href?: string;
   active?: boolean;
-  hint?: ReactNode;
   trailing?: string | number;
   onClick?: () => void;
 }) {
-  const className = cn(
-    "flex h-7 w-full items-center gap-2 rounded-md px-2 text-[13px]",
-    active ? "bg-white/[0.08] font-medium text-white" : "text-[#d4d4d4] hover:bg-white/[0.055]",
-  );
+  const className = cn("zy-sb-row", active && "is-active");
   const content = (
     <>
-      <StudioGlyph icon={Icon} active={active} size="sm" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {hint && <span className="text-[11px] text-[#6f6f6f]">{hint}</span>}
-      {trailing !== undefined && (
-        <span className="font-mono text-[11px] text-[#9b9b9b]">{trailing}</span>
-      )}
+      <span className="zy-sb-row-icon">
+        <StudioPixelIcon name={icon} />
+      </span>
+      <span className="zy-sb-row-label">{label}</span>
+      {trailing !== undefined && <span className="zy-sb-row-trail">{trailing}</span>}
     </>
   );
   if (href) {
     return (
-      <Link href={href} className={className}>
+      <Link href={href} className={className} aria-current={active ? "page" : undefined}>
         {content}
       </Link>
     );
@@ -631,31 +706,35 @@ function Section({
   open: boolean;
   onToggle: () => void;
   onAdd?: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <div className="mt-4 first:mt-1">
-      <div className="group flex h-7 items-center px-2">
+    <div className="zy-sb-section" data-open={open ? "true" : "false"}>
+      <div className="zy-sb-section-head">
         <button
           type="button"
           onClick={onToggle}
-          className="flex min-w-0 flex-1 items-center gap-1 text-[12px] font-medium text-[#9b9b9b] hover:text-white"
+          aria-expanded={open}
+          className="zy-sb-section-toggle"
         >
-          {open ? <ChevronDown size={12} strokeWidth={2} /> : <ChevronRight size={12} strokeWidth={2} />}
-          {title}
+          <span>{title}</span>
+          <StudioPixelIcon
+            name={open ? "chevronDown" : "chevronRight"}
+            className="zy-sb-section-chev"
+          />
         </button>
         {onAdd && (
           <button
             type="button"
             aria-label={`Ajouter dans ${title}`}
             onClick={onAdd}
-            className="hidden h-5 w-5 place-items-center rounded text-[#9b9b9b] hover:bg-white/[0.055] group-hover:grid"
+            className="zy-sb-addbtn"
           >
-            <Plus size={13} strokeWidth={1.9} />
+            <StudioPixelIcon name="plus" />
           </button>
         )}
       </div>
-      {open && <div className="mt-0.5">{children}</div>}
+      {open && <div className="zy-sb-rows">{children}</div>}
     </div>
   );
 }
@@ -663,8 +742,7 @@ function Section({
 function PageRow({
   href,
   label,
-  icon: Icon,
-  tone,
+  icon,
   active,
   favorite,
   onFavorite,
@@ -672,16 +750,14 @@ function PageRow({
 }: {
   href: string;
   label: string;
-  icon?: typeof House;
-  tone?: "lime" | "gold" | "sky" | "violet" | "rose" | "mint" | "neutral";
+  icon?: StudioPixelIconName;
   active?: boolean;
   favorite?: boolean;
   onFavorite?: () => void;
   nested?: {
     href: string;
     label: string;
-    icon?: typeof House;
-    tone?: "lime" | "gold" | "sky" | "violet" | "rose" | "mint" | "neutral";
+    icon?: StudioPixelIconName;
   }[];
 }) {
   const pathname = usePathname();
@@ -692,6 +768,7 @@ function PageRow({
   const [open, setOpen] = useState(Boolean(nested?.length) || childActive);
   const [menuOpen, setMenuOpen] = useState(false);
   const router = useRouter();
+  const glyph = icon ?? "film";
 
   useEffect(() => {
     if (childActive) setOpen(true);
@@ -699,65 +776,52 @@ function PageRow({
 
   return (
     <div>
-      <div
-        className={cn(
-          "group flex h-7 items-center rounded-md pr-1",
-          active ? "bg-white/[0.08]" : "hover:bg-white/[0.055]",
-        )}
-      >
+      <div className={cn("zy-sb-row zy-sb-pagerow", active && "is-active")}>
         {nested ? (
           <button
             type="button"
             aria-label={open ? t.collapse : t.expand}
             onClick={() => setOpen((value) => !value)}
-            className="grid h-6 w-5 shrink-0 place-items-center text-[#9b9b9b]"
+            className="zy-sb-row-chev"
           >
-            {open ? <ChevronDown size={12} strokeWidth={2} /> : <ChevronRight size={12} strokeWidth={2} />}
+            <StudioPixelIcon name={open ? "chevronDown" : "chevronRight"} />
           </button>
         ) : null}
-        <span className="grid h-6 w-6 shrink-0 place-items-center">
-          <StudioGlyph icon={Icon ?? FilePlay} tone={tone ?? "sky"} active={active} size="sm" />
+        <span className="zy-sb-row-icon">
+          <StudioPixelIcon name={glyph} />
         </span>
         <Link
           href={href}
-          className={cn(
-            "min-w-0 flex-1 truncate text-[13px]",
-            active ? "font-medium text-white" : "text-[#d4d4d4]",
-          )}
+          className="zy-sb-row-link"
+          aria-current={active ? "page" : undefined}
         >
           {label}
         </Link>
-        <div
-          className={cn(
-            "items-center",
-            menuOpen ? "flex" : "hidden group-hover:flex",
-          )}
-        >
+        <div className={cn("zy-sb-row-actions", menuOpen && "is-open")}>
           {onFavorite && (
             <button
               type="button"
               aria-label={t.favorite}
               onClick={onFavorite}
-              className="grid h-6 w-6 place-items-center rounded text-[#9b9b9b] hover:bg-white/[0.08]"
+              className="zy-sb-actbtn"
             >
-              <Star size={13} strokeWidth={1.9} className={favorite ? "fill-[#d1fe17] text-[#d1fe17]" : ""} />
+              <StudioPixelIcon
+                name="star"
+                className={favorite ? "zy-sb-star-on" : undefined}
+              />
             </button>
           )}
           <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
             <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={t.open}
-                className="grid h-6 w-6 place-items-center rounded text-[#9b9b9b] hover:bg-white/[0.08]"
-              >
-                <Ellipsis size={13} strokeWidth={1.9} />
+              <button type="button" aria-label={t.open} className="zy-sb-actbtn">
+                <StudioPixelIcon name="more" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               side="right"
               align="start"
               sideOffset={6}
-              className="w-44 border-white/10 bg-[#252525] text-[#d4d4d4]"
+              className="zy-sb-menu zy-sb-menu-sm"
             >
               <DropdownMenuItem onClick={() => router.push(href)}>{t.open}</DropdownMenuItem>
               {onFavorite && (
@@ -776,24 +840,23 @@ function PageRow({
             type="button"
             aria-label={t.addSubpage}
             onClick={() => router.push("/studio/production")}
-            className="grid h-6 w-6 place-items-center rounded text-[#9b9b9b] hover:bg-white/[0.08]"
+            className="zy-sb-actbtn"
           >
-            <Plus size={13} strokeWidth={1.9} />
+            <StudioPixelIcon name="plus" />
           </button>
         </div>
       </div>
       {nested && open && (
-        <div className="ml-4">
+        <div className="zy-sb-nested">
           {nested.length === 0 ? (
-            <p className="px-2 py-1 text-[12px] text-[#9b9b9b]">{t.emptyNested}</p>
+            <p className="zy-sb-empty">{t.emptyNested}</p>
           ) : (
             nested.map((child) => (
               <PageRow
                 key={child.href}
                 href={child.href}
                 label={child.label}
-                icon={child.icon ?? FilePlay}
-                tone={child.tone ?? "sky"}
+                icon={child.icon ?? "film"}
                 active={pathname === child.href}
               />
             ))

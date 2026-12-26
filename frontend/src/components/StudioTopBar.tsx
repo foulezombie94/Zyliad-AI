@@ -71,10 +71,12 @@ export function StudioTopBar({ credits }: { credits?: number }) {
       </div>
       <Link
         href="/studio/credits"
+        aria-label={`${credits ?? "—"} ${t.seriesCreditsUnit}`}
+        title={locale === "fr" ? "Ouvrir les crédits" : "Open credits"}
         className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[12px] text-[#d4d4d4] hover:bg-white/[0.055]"
       >
         <Coins size={13} strokeWidth={2} className="text-[#d1fe17]" />
-        {credits ?? "—"}
+        {credits ?? "—"} {t.seriesCreditsUnit}
       </Link>
     </header>
   );

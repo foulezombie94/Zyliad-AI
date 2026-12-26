@@ -14,7 +14,7 @@ export function EditorWorkspace() {
   const { isEn, mobilePane, setMobilePane } = editor;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#f4f6f8] text-[#111827]">
+    <div className="zy-editor-workspace flex h-full min-h-0 flex-col overflow-hidden bg-[#f4f6f8] text-[#111827]">
       <EditorTopBar editor={editor} />
       <div className="flex gap-1 border-b border-[#e5e7eb] bg-white px-2 py-1 lg:hidden">
         {(["media", "preview", "props"] as MobilePane[]).map((pane) => (

@@ -56,7 +56,7 @@ type SeriesFormat = "vertical" | "horizontal" | "square";
 
 export default function SeriesWorkspacePage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-[#828282]">...</div>}>
+    <Suspense fallback={<div className="p-6 text-sm text-[#6b6c66]">...</div>}>
       <SeriesWorkspace />
     </Suspense>
   );
@@ -260,9 +260,9 @@ function SeriesWorkspace() {
   if (!detail) {
     return (
       <div className="grid gap-4 p-4 md:p-6">
-        <Skeleton className="h-48 rounded-2xl bg-white/[0.06]" />
-        <Skeleton className="h-10 w-96 rounded-xl bg-white/[0.06]" />
-        <p className="text-sm text-[#828282]">{error}</p>
+        <Skeleton className="h-48 rounded-2xl bg-[#1c1c19]/[0.06]" />
+        <Skeleton className="h-10 w-96 rounded-xl bg-[#1c1c19]/[0.06]" />
+        <p className="text-sm text-[#6b6c66]">{error}</p>
       </div>
     );
   }
@@ -383,39 +383,39 @@ function SeriesWorkspace() {
       {/* Compact Segmented Tabs (5-column stacked grid on mobile, inline pill bar on PC) */}
       <Tabs value={tab} onValueChange={setTab} className="mt-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <TabsList className="grid w-full grid-cols-5 gap-1 rounded-xl bg-[#141618] p-1 ring-1 ring-white/[0.07] group-data-horizontal/tabs:h-auto sm:inline-flex sm:w-auto sm:max-w-full sm:justify-start sm:overflow-x-auto sm:group-data-horizontal/tabs:h-10">
+          <TabsList className="grid w-full grid-cols-5 gap-1 rounded-xl bg-[#f8f9f4] p-1 ring-1 ring-[#1c1c19]/[0.07] group-data-horizontal/tabs:h-auto sm:inline-flex sm:w-auto sm:max-w-full sm:justify-start sm:overflow-x-auto sm:group-data-horizontal/tabs:h-10">
             <TabsTrigger
               value="overview"
-              className="h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-white/[0.08] data-active:text-white min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
+              className="h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-[#1c1c19]/[0.08] data-active:text-[#1c1c19] min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
             >
               <LayoutGrid size={14} className="sm:size-[13px]" />
               <span className="w-full truncate text-center sm:w-auto sm:overflow-visible">{t.seriesOverview}</span>
             </TabsTrigger>
             <TabsTrigger
               value="characters"
-              className="relative h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-white/[0.08] data-active:text-white min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
+              className="relative h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-[#1c1c19]/[0.08] data-active:text-[#1c1c19] min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
             >
               <Users size={14} className="sm:size-[13px]" />
               <span className="w-full truncate text-center sm:hidden">{locale === "en" ? "Cast" : "Perso."}</span>
               <span className="hidden sm:inline">{t.seriesCast}</span>
-              <span className="absolute top-1 right-0.5 rounded bg-white/[0.08] px-1 py-0 text-[8px] leading-tight text-[#b8b8b8] min-[375px]:right-1 min-[375px]:text-[9px] sm:static sm:rounded-md sm:bg-white/[0.06] sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:text-[#9a9a9a]">
+              <span className="absolute top-1 right-0.5 rounded bg-[#1c1c19]/[0.08] px-1 py-0 text-[8px] leading-tight text-[#55564f] min-[375px]:right-1 min-[375px]:text-[9px] sm:static sm:rounded-md sm:bg-[#1c1c19]/[0.06] sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:text-[#6b6c66]">
                 {detail.characters.length}
               </span>
             </TabsTrigger>
             <TabsTrigger
               value="episodes"
-              className="relative h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-white/[0.08] data-active:text-white min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
+              className="relative h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-[#1c1c19]/[0.08] data-active:text-[#1c1c19] min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
             >
               <Clapperboard size={14} className="sm:size-[13px]" />
               <span className="w-full truncate text-center sm:hidden">{locale === "en" ? "Ep." : "Ép."}</span>
               <span className="hidden sm:inline">{t.seriesEpisodeList}</span>
-              <span className="absolute top-1 right-0.5 rounded bg-white/[0.08] px-1 py-0 text-[8px] leading-tight text-[#b8b8b8] min-[375px]:right-1 min-[375px]:text-[9px] sm:static sm:rounded-md sm:bg-white/[0.06] sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:text-[#9a9a9a]">
+              <span className="absolute top-1 right-0.5 rounded bg-[#1c1c19]/[0.08] px-1 py-0 text-[8px] leading-tight text-[#55564f] min-[375px]:right-1 min-[375px]:text-[9px] sm:static sm:rounded-md sm:bg-[#1c1c19]/[0.06] sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:text-[#6b6c66]">
                 {detail.episodes.length}
               </span>
             </TabsTrigger>
             <TabsTrigger
               value="continuity"
-              className="h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-white/[0.08] data-active:text-white min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
+              className="h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-[#1c1c19]/[0.08] data-active:text-[#1c1c19] min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
             >
               <BookOpen size={14} className="sm:size-[13px]" />
               <span className="w-full truncate text-center sm:hidden">{locale === "en" ? "Story" : "Suite"}</span>
@@ -423,7 +423,7 @@ function SeriesWorkspace() {
             </TabsTrigger>
             <TabsTrigger
               value="settings"
-              className="h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-white/[0.08] data-active:text-white min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
+              className="h-auto min-w-0 flex-col gap-1 overflow-hidden rounded-lg px-0.5 py-2 text-[9px] leading-none data-active:bg-[#1c1c19]/[0.08] data-active:text-[#1c1c19] min-[375px]:px-1 min-[375px]:text-[10px] sm:h-8 sm:flex-none sm:flex-row sm:gap-1.5 sm:overflow-visible sm:px-3 sm:py-0 sm:text-xs"
             >
               <Settings size={14} className="sm:size-[13px]" />
               <span className="w-full truncate text-center sm:hidden">{locale === "en" ? "Set." : "Régl."}</span>
@@ -444,7 +444,7 @@ function SeriesWorkspace() {
         </div>
 
         {error ? (
-          <div className="mt-3 rounded-xl bg-[#fa0019]/10 px-3.5 py-2.5 text-sm text-[#ff6b7a] ring-1 ring-[#fa0019]/30">
+          <div className="mt-3 rounded-xl bg-[#fdecee] px-3.5 py-2.5 text-sm text-[#b5104a] ring-1 ring-[#d3182a]/25">
             {error}
           </div>
         ) : null}
@@ -452,55 +452,55 @@ function SeriesWorkspace() {
         {/* OVERVIEW */}
         <TabsContent value="overview" className="mt-4">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+            <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardDescription className="text-xs">{t.seriesCast}</CardDescription>
-                <span className="grid size-8 place-items-center rounded-lg bg-white/[0.05] text-[#d1fe17]">
+                <span className="grid size-8 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#55750a]">
                   <Users size={15} />
                 </span>
               </CardHeader>
               <CardContent>
-                <p className="text-3xl font-semibold text-white">{detail.characters.length}</p>
+                <p className="text-3xl font-semibold text-[#1c1c19]">{detail.characters.length}</p>
               </CardContent>
             </Card>
-            <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+            <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardDescription className="text-xs">{t.seriesEpisodeList}</CardDescription>
-                <span className="grid size-8 place-items-center rounded-lg bg-white/[0.05] text-[#d1fe17]">
+                <span className="grid size-8 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#55750a]">
                   <Clapperboard size={15} />
                 </span>
               </CardHeader>
               <CardContent>
-                <p className="text-3xl font-semibold text-white">{detail.episodes.length}</p>
+                <p className="text-3xl font-semibold text-[#1c1c19]">{detail.episodes.length}</p>
               </CardContent>
             </Card>
-            <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+            <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardDescription className="text-xs">{t.seriesImageModel}</CardDescription>
-                <ImageIcon size={15} className="text-[#828282]" />
+                <ImageIcon size={15} className="text-[#6b6c66]" />
               </CardHeader>
               <CardContent className="flex items-center gap-2.5">
-                <PipelineModelMark model={selectedImage} className="size-8 rounded-lg ring-1 ring-white/[0.08]" />
-                <p className="truncate text-sm font-medium text-white">{selectedImage.name}</p>
+                <PipelineModelMark model={selectedImage} className="size-8 rounded-lg ring-1 ring-[#1c1c19]/[0.08]" />
+                <p className="truncate text-sm font-medium text-[#1c1c19]">{selectedImage.name}</p>
               </CardContent>
             </Card>
-            <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+            <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardDescription className="text-xs">{t.seriesVideoModel}</CardDescription>
-                <Film size={15} className="text-[#828282]" />
+                <Film size={15} className="text-[#6b6c66]" />
               </CardHeader>
               <CardContent className="flex items-center gap-2.5">
-                <PipelineModelMark model={selectedVideo} className="size-8 rounded-lg ring-1 ring-white/[0.08]" />
-                <p className="truncate text-sm font-medium text-white">{selectedVideo.name}</p>
+                <PipelineModelMark model={selectedVideo} className="size-8 rounded-lg ring-1 ring-[#1c1c19]/[0.08]" />
+                <p className="truncate text-sm font-medium text-[#1c1c19]">{selectedVideo.name}</p>
               </CardContent>
             </Card>
           </div>
 
           <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+            <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
               <CardHeader className="flex flex-row items-center justify-between gap-2">
                 <div>
-                  <CardTitle className="text-base text-white">{t.seriesMemory}</CardTitle>
+                  <CardTitle className="text-base text-[#1c1c19]">{t.seriesMemory}</CardTitle>
                   <CardDescription>{t.seriesContinuity}</CardDescription>
                 </div>
                 <Button
@@ -513,42 +513,42 @@ function SeriesWorkspace() {
                 </Button>
               </CardHeader>
               <CardContent>
-                <p className="whitespace-pre-wrap text-sm leading-6 text-[#c4c4c4]">
+                <p className="whitespace-pre-wrap text-sm leading-6 text-[#3f403b]">
                   {detail.memory.summary || detail.logline || "—"}
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+            <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
               <CardHeader>
-                <CardTitle className="text-base text-white">{t.seriesQuickActions}</CardTitle>
+                <CardTitle className="text-base text-[#1c1c19]">{t.seriesQuickActions}</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-2">
                 <Button
                   variant="secondary"
-                  className="h-10 justify-start gap-2.5 rounded-xl bg-[#101114] text-white ring-1 ring-white/[0.07] hover:bg-white/[0.07]"
+                  className="h-10 justify-start gap-2.5 rounded-xl bg-[#ffffff] text-[#1c1c19] ring-1 ring-[#1c1c19]/[0.07] hover:bg-[#1c1c19]/[0.07]"
                   onClick={() => setTab("episodes")}
                 >
-                  <Clapperboard size={15} className="text-[#d1fe17]" />
+                  <Clapperboard size={15} className="text-[#55750a]" />
                   {t.seriesCreateEpisode}
                 </Button>
                 <Button
                   variant="secondary"
-                  className="h-10 justify-start gap-2.5 rounded-xl bg-[#101114] text-white ring-1 ring-white/[0.07] hover:bg-white/[0.07]"
+                  className="h-10 justify-start gap-2.5 rounded-xl bg-[#ffffff] text-[#1c1c19] ring-1 ring-[#1c1c19]/[0.07] hover:bg-[#1c1c19]/[0.07]"
                   onClick={() => {
                     setTab("characters");
                     setCastOpen(true);
                   }}
                 >
-                  <Users size={15} className="text-[#d1fe17]" />
+                  <Users size={15} className="text-[#55750a]" />
                   {t.seriesAddCharacter}
                 </Button>
                 <Button
                   variant="secondary"
-                  className="h-10 justify-start gap-2.5 rounded-xl bg-[#101114] text-white ring-1 ring-white/[0.07] hover:bg-white/[0.07]"
+                  className="h-10 justify-start gap-2.5 rounded-xl bg-[#ffffff] text-[#1c1c19] ring-1 ring-[#1c1c19]/[0.07] hover:bg-[#1c1c19]/[0.07]"
                   onClick={() => setTab("settings")}
                 >
-                  <Settings size={15} className="text-[#d1fe17]" />
+                  <Settings size={15} className="text-[#55750a]" />
                   {t.seriesSettings}
                 </Button>
               </CardContent>
@@ -559,7 +559,7 @@ function SeriesWorkspace() {
         {/* CHARACTERS */}
         <TabsContent value="characters" className="mt-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-[#828282]">{t.charactersLockedSheet}</p>
+            <p className="text-sm text-[#6b6c66]">{t.charactersLockedSheet}</p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
@@ -587,12 +587,12 @@ function SeriesWorkspace() {
           </div>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
             {detail.characters.length === 0 ? (
-              <Card className="flex flex-col items-center justify-center rounded-2xl border-0 bg-[#141618] py-12 text-center ring-1 ring-white/[0.06]">
-                <span className="grid size-11 place-items-center rounded-xl bg-white/[0.05] text-[#d1fe17]">
+              <Card className="flex flex-col items-center justify-center rounded-2xl border-0 bg-[#f8f9f4] py-12 text-center ring-1 ring-[#1c1c19]/[0.06]">
+                <span className="grid size-11 place-items-center rounded-xl bg-[#1c1c19]/[0.05] text-[#55750a]">
                   <Users size={20} />
                 </span>
-                <p className="mt-3 text-sm font-medium text-white">{t.seriesNoCharacters}</p>
-                <p className="mt-1 max-w-sm text-xs text-[#828282]">{t.seriesNoCharactersHint}</p>
+                <p className="mt-3 text-sm font-medium text-[#1c1c19]">{t.seriesNoCharacters}</p>
+                <p className="mt-1 max-w-sm text-xs text-[#6b6c66]">{t.seriesNoCharactersHint}</p>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                   <Button
                     variant="secondary"
@@ -623,18 +623,18 @@ function SeriesWorkspace() {
                 {detail.characters.map((character) => (
                   <Card
                     key={character.id}
-                    className="overflow-hidden rounded-2xl border-0 bg-[#141618] py-0 ring-1 ring-white/[0.06] transition-colors hover:ring-white/20"
+                    className="overflow-hidden rounded-2xl border-0 bg-[#f8f9f4] py-0 ring-1 ring-[#1c1c19]/[0.06] transition-colors hover:ring-[#1c1c19]/20"
                   >
                     <div className="aspect-[3/4]">
                       <CharacterPortrait assetId={character.reference_asset_id} name={character.name} />
                     </div>
                     <CardHeader className="pb-3">
-                      <CardTitle className="text-base text-white">{character.name}</CardTitle>
+                      <CardTitle className="text-base text-[#1c1c19]">{character.name}</CardTitle>
                       <CardDescription className="line-clamp-2">
                         {character.appearance.description || character.identity.personality}
                       </CardDescription>
                     </CardHeader>
-                    <CardFooter className="border-t border-white/[0.06] bg-transparent py-3">
+                    <CardFooter className="border-t border-[#1c1c19]/[0.06] bg-transparent py-3">
                       <Button
                         type="button"
                         variant="secondary"
@@ -650,14 +650,14 @@ function SeriesWorkspace() {
               </div>
             )}
 
-            <Card className="h-fit rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+            <Card className="h-fit rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
               <CardHeader>
-                <CardTitle className="text-base text-white">{t.charactersUseLibrary}</CardTitle>
+                <CardTitle className="text-base text-[#1c1c19]">{t.charactersUseLibrary}</CardTitle>
                 <CardDescription>{t.charactersLibrary}</CardDescription>
               </CardHeader>
               <CardContent className="grid gap-2">
                 {availableLibrary.length === 0 ? (
-                  <p className="rounded-xl bg-[#101114] p-3 text-xs text-[#828282]">
+                  <p className="rounded-xl bg-[#ffffff] p-3 text-xs text-[#6b6c66]">
                     {t.seriesEmptyLibrary}
                   </p>
                 ) : (
@@ -666,13 +666,13 @@ function SeriesWorkspace() {
                       key={character.id}
                       type="button"
                       onClick={() => void attachExisting(character.id)}
-                      className="flex items-center gap-3 rounded-xl bg-[#101114] p-2 text-left ring-1 ring-white/[0.06] transition-colors hover:bg-[#17191d] hover:ring-white/20"
+                      className="flex items-center gap-3 rounded-xl bg-[#ffffff] p-2 text-left ring-1 ring-[#1c1c19]/[0.06] transition-colors hover:bg-[#f0f1ec] hover:ring-[#1c1c19]/20"
                     >
                       <div className="size-11 shrink-0 overflow-hidden rounded-lg">
                         <CharacterPortrait assetId={character.reference_asset_id} name={character.name} />
                       </div>
-                      <span className="truncate text-sm font-medium text-white">{character.name}</span>
-                      <Plus size={14} className="ml-auto shrink-0 text-[#d1fe17]" />
+                      <span className="truncate text-sm font-medium text-[#1c1c19]">{character.name}</span>
+                      <Plus size={14} className="ml-auto shrink-0 text-[#55750a]" />
                     </button>
                   ))
                 )}
@@ -691,15 +691,15 @@ function SeriesWorkspace() {
         {/* EPISODES */}
         <TabsContent value="episodes" className="mt-4">
           <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-            <Card className="h-fit rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+            <Card className="h-fit rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
               <CardHeader className="pb-3">
-                <CardTitle className="text-base text-white">{t.seriesEpisodeList}</CardTitle>
+                <CardTitle className="text-base text-[#1c1c19]">{t.seriesEpisodeList}</CardTitle>
               </CardHeader>
               <CardContent>
                 {detail.episodes.length === 0 ? (
-                  <div className="rounded-xl bg-[#101114] p-4 text-center ring-1 ring-white/[0.06]">
-                    <p className="text-xs font-medium text-white">{t.seriesNoEpisodes}</p>
-                    <p className="mt-1 text-[11px] text-[#828282]">{t.seriesNoEpisodesHint}</p>
+                  <div className="rounded-xl bg-[#ffffff] p-4 text-center ring-1 ring-[#1c1c19]/[0.06]">
+                    <p className="text-xs font-medium text-[#1c1c19]">{t.seriesNoEpisodes}</p>
+                    <p className="mt-1 text-[11px] text-[#6b6c66]">{t.seriesNoEpisodesHint}</p>
                   </div>
                 ) : (
                   <ScrollArea className="max-h-[460px] pr-2">
@@ -710,18 +710,18 @@ function SeriesWorkspace() {
                           type="button"
                           onClick={() => void openEpisode(episode.id)}
                           className={cn(
-                            "rounded-xl px-3 py-3 text-left ring-1 transition-all",
+                            "rounded-xl px-3 py-3 text-left ring-1 hf-motion",
                             activeEpisode?.id === episode.id
-                              ? "bg-[#1a1d14] ring-[#d1fe17]"
-                              : "bg-[#101114] ring-white/[0.06] hover:ring-white/20",
+                              ? "bg-[#ebece7] ring-[#1c1c19]"
+                              : "bg-[#ffffff] ring-[#1c1c19]/[0.06] hover:ring-[#1c1c19]/20",
                           )}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <p className="truncate text-sm font-medium text-white">
+                            <p className="truncate text-sm font-medium text-[#1c1c19]">
                               {episode.number}. {episode.title}
                             </p>
                           </div>
-                          <p className="mt-1 line-clamp-2 text-xs text-[#828282]">
+                          <p className="mt-1 line-clamp-2 text-xs text-[#6b6c66]">
                             {episode.summary || episode.prompt}
                           </p>
                         </button>
@@ -732,21 +732,21 @@ function SeriesWorkspace() {
               </CardContent>
             </Card>
 
-            <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+            <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
               <CardHeader>
-                <CardTitle className="text-base text-white">{t.seriesNewEpisode}</CardTitle>
+                <CardTitle className="text-base text-[#1c1c19]">{t.seriesNewEpisode}</CardTitle>
                 <CardDescription>{t.seriesLockedTheme}</CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={createEpisode} className="grid gap-3.5">
                   <Input
-                    className="rounded-xl bg-[#101114]"
+                    className="rounded-xl bg-[#ffffff]"
                     placeholder={t.seriesCreateEpisode}
                     value={episodeTitle}
                     onChange={(event) => setEpisodeTitle(event.target.value)}
                   />
                   <Textarea
-                    className="min-h-28 rounded-xl bg-[#101114]"
+                    className="min-h-28 rounded-xl bg-[#ffffff]"
                     placeholder={t.promptPlaceholder}
                     value={episodePrompt}
                     onChange={(event) => setEpisodePrompt(event.target.value)}
@@ -800,18 +800,18 @@ function SeriesWorkspace() {
                           setEpisodeTitle(idea.title);
                           setEpisodePrompt(idea.prompt);
                         }}
-                        className="rounded-xl bg-[#101114] px-3.5 py-3 text-left ring-1 ring-white/[0.06] transition-colors hover:ring-[#d1fe17]/40"
+                        className="rounded-xl bg-[#ffffff] px-3.5 py-3 text-left ring-1 ring-[#1c1c19]/[0.06] transition-colors hover:ring-[#1c1c19]/25"
                       >
-                        <p className="text-sm font-medium text-white">{idea.title}</p>
-                        <p className="mt-1 text-xs text-[#828282]">{idea.summary}</p>
+                        <p className="text-sm font-medium text-[#1c1c19]">{idea.title}</p>
+                        <p className="mt-1 text-xs text-[#6b6c66]">{idea.summary}</p>
                       </button>
                     ))}
                   </div>
                 ) : null}
 
                 {activeEpisode?.script ? (
-                  <div className="mt-5 rounded-xl bg-[#101114] p-4 ring-1 ring-white/[0.06]">
-                    <p className="whitespace-pre-wrap text-sm leading-6 text-[#d4d4d4]">
+                  <div className="mt-5 rounded-xl bg-[#ffffff] p-4 ring-1 ring-[#1c1c19]/[0.06]">
+                    <p className="whitespace-pre-wrap text-sm leading-6 text-[#3f403b]">
                       {activeEpisode.script}
                     </p>
                   </div>
@@ -822,14 +822,14 @@ function SeriesWorkspace() {
                     {scenes.map((scene) => (
                       <div
                         key={scene.id}
-                        className="rounded-xl bg-[#101114] px-3.5 py-3 ring-1 ring-white/[0.06]"
+                        className="rounded-xl bg-[#ffffff] px-3.5 py-3 ring-1 ring-[#1c1c19]/[0.06]"
                       >
-                        <p className="text-xs font-medium text-[#d1fe17]">
+                        <p className="text-xs font-medium text-[#55750a]">
                           {scene.scene_number}. {scene.title}
                         </p>
-                        <p className="mt-1 text-sm text-white">{scene.action}</p>
+                        <p className="mt-1 text-sm text-[#1c1c19]">{scene.action}</p>
                         {scene.dialogue ? (
-                          <p className="mt-1 text-xs italic text-[#9a9a9a]">{scene.dialogue}</p>
+                          <p className="mt-1 text-xs italic text-[#6b6c66]">{scene.dialogue}</p>
                         ) : null}
                       </div>
                     ))}
@@ -837,7 +837,7 @@ function SeriesWorkspace() {
                 ) : null}
               </CardContent>
               {activeEpisode?.project_id ? (
-                <CardFooter className="border-t border-white/[0.06] bg-transparent">
+                <CardFooter className="border-t border-[#1c1c19]/[0.06] bg-transparent">
                   <Button asChild variant="secondary" className="rounded-xl">
                     <Link href={`/studio/projects/${activeEpisode.project_id}`}>
                       {t.seriesOpenFilm}
@@ -851,14 +851,14 @@ function SeriesWorkspace() {
 
         {/* CONTINUITY */}
         <TabsContent value="continuity" className="mt-4">
-          <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+          <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
             <CardHeader>
               <div className="flex items-center gap-2.5">
-                <span className="grid size-8 place-items-center rounded-lg bg-white/[0.06] text-[#d1fe17]">
+                <span className="grid size-8 place-items-center rounded-lg bg-[#1c1c19]/[0.06] text-[#55750a]">
                   <BookOpen size={15} />
                 </span>
                 <div>
-                  <CardTitle className="text-base text-white">{t.seriesMemory}</CardTitle>
+                  <CardTitle className="text-base text-[#1c1c19]">{t.seriesMemory}</CardTitle>
                   <CardDescription>{t.seriesContinuity}</CardDescription>
                 </div>
               </div>
@@ -866,15 +866,15 @@ function SeriesWorkspace() {
             <CardContent>
               <Textarea
                 id="series-memory"
-                className="min-h-48 rounded-xl bg-[#101114] leading-6"
+                className="min-h-48 rounded-xl bg-[#ffffff] leading-6"
                 value={memory}
                 onChange={(event) => setMemory(event.target.value)}
               />
             </CardContent>
-            <CardFooter className="justify-between border-t border-white/[0.06] bg-transparent">
-              <span className="text-xs text-[#828282]">
+            <CardFooter className="justify-between border-t border-[#1c1c19]/[0.06] bg-transparent">
+              <span className="text-xs text-[#6b6c66]">
                 {memorySaved ? (
-                  <span className="inline-flex items-center gap-1.5 text-[#d1fe17]">
+                  <span className="inline-flex items-center gap-1.5 text-[#55750a]">
                     <Check size={14} />
                     {t.seriesSaved}
                   </span>
@@ -903,18 +903,18 @@ function SeriesWorkspace() {
         <TabsContent value="settings" className="mt-4">
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
             {/* Main column: models & render options */}
-            <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
-              <CardHeader className="border-b border-white/[0.06] pb-4">
-                <CardTitle className="text-lg text-white">{t.seriesRenderModels}</CardTitle>
+            <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
+              <CardHeader className="border-b border-[#1c1c19]/[0.06] pb-4">
+                <CardTitle className="text-lg text-[#1c1c19]">{t.seriesRenderModels}</CardTitle>
                 <CardDescription>{t.seriesRenderModelsLead}</CardDescription>
               </CardHeader>
               <CardContent className="pt-5">
                 <SeriesRenderSettings value={render} onChange={setRender} variant="cards" />
               </CardContent>
-              <CardFooter className="flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] bg-[#101114]/60">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#828282]">
+              <CardFooter className="flex-wrap items-center justify-between gap-3 border-t border-[#1c1c19]/[0.06] bg-[#ffffff]/70">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#6b6c66]">
                   {settingsSaved ? (
-                    <span className="inline-flex items-center gap-1.5 font-medium text-[#d1fe17]">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[#55750a]">
                       <Check size={14} />
                       {t.seriesSaved}
                     </span>
@@ -947,12 +947,12 @@ function SeriesWorkspace() {
 
             {/* Right sidebar: Locked universe + Format selector */}
             <div className="grid h-fit gap-4">
-              <Card className="overflow-hidden rounded-2xl border-0 bg-[#141618] py-0 ring-1 ring-white/[0.06]">
+              <Card className="overflow-hidden rounded-2xl border-0 bg-[#f8f9f4] py-0 ring-1 ring-[#1c1c19]/[0.06]">
                 <div className="relative aspect-[16/9]">
                   {detail.theme === "custom" ? (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[#101114] text-center">
-                      <Palette size={24} className="text-[#d1fe17]" />
-                      <span className="text-xs font-medium text-white">{t.seriesCustom}</span>
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[#ffffff] text-center">
+                      <Palette size={24} className="text-[#55750a]" />
+                      <span className="text-xs font-medium text-[#1c1c19]">{t.seriesCustom}</span>
                     </div>
                   ) : (
                     <Image
@@ -963,7 +963,7 @@ function SeriesWorkspace() {
                       sizes="320px"
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#141618] via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#f8f9f4] via-transparent to-transparent" />
                   <Badge
                     variant="outline"
                     className="absolute top-2.5 right-2.5 gap-1 border-white/15 bg-black/60 text-[10px] text-white backdrop-blur-md"
@@ -973,20 +973,20 @@ function SeriesWorkspace() {
                   </Badge>
                 </div>
                 <CardHeader className="pt-3 pb-4">
-                  <CardTitle className="text-base text-white">
+                  <CardTitle className="text-base text-[#1c1c19]">
                     {detail.theme === "custom" ? t.seriesCustom : theme.name}
                   </CardTitle>
                   <CardDescription className="text-xs leading-5">
                     {detail.custom_style ||
                       (locale === "en" ? theme.hintEn : theme.hintFr)}
                   </CardDescription>
-                  <p className="pt-1 text-[11px] text-[#6d7076]">{t.seriesLockedTheme}</p>
+                  <p className="pt-1 text-[11px] text-[#86877f]">{t.seriesLockedTheme}</p>
                 </CardHeader>
               </Card>
 
-              <Card className="rounded-2xl border-0 bg-[#141618] ring-1 ring-white/[0.06]">
+              <Card className="rounded-2xl border-0 bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]">
                 <CardHeader className="pb-3">
-                  <Label className="text-sm font-medium text-white">{t.formatLabel}</Label>
+                  <Label className="text-sm font-medium text-[#1c1c19]">{t.formatLabel}</Label>
                 </CardHeader>
                 <CardContent className="grid gap-2">
                   {formats.map((item) => {
@@ -998,28 +998,28 @@ function SeriesWorkspace() {
                         aria-pressed={active}
                         onClick={() => setFormat(item.id)}
                         className={cn(
-                          "flex items-center gap-3 rounded-xl bg-[#101114] p-2.5 text-left ring-1 transition-all",
+                          "flex items-center gap-3 rounded-xl bg-[#ffffff] p-2.5 text-left ring-1 hf-motion",
                           active
-                            ? "bg-[#191d13] ring-[#d1fe17]"
-                            : "ring-white/[0.08] hover:ring-white/20",
+                            ? "bg-[#ebece7] ring-[#1c1c19]"
+                            : "ring-[#1c1c19]/[0.08] hover:ring-[#1c1c19]/20",
                         )}
                       >
-                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/[0.04]">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.04]">
                           <span
                             className={cn(
                               "rounded-[3px] ring-1",
                               item.boxClass,
                               active
-                                ? "bg-[#d1fe17]/20 ring-[#d1fe17]"
-                                : "bg-white/[0.04] ring-white/30",
+                                ? "bg-[#e1efae] ring-[#1c1c19]"
+                                : "bg-[#1c1c19]/[0.04] ring-[#1c1c19]/30",
                             )}
                           />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-medium text-white">{item.label}</p>
-                          <p className="text-[11px] text-[#828282]">{item.hint}</p>
+                          <p className="text-xs font-medium text-[#1c1c19]">{item.label}</p>
+                          <p className="text-[11px] text-[#6b6c66]">{item.hint}</p>
                         </div>
-                        {active ? <Check size={14} className="shrink-0 text-[#d1fe17]" /> : null}
+                        {active ? <Check size={14} className="shrink-0 text-[#55750a]" /> : null}
                       </button>
                     );
                   })}

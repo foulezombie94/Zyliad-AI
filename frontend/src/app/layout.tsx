@@ -2,8 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import { LocaleShell } from "@/components/LocaleShell";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { readRequestLocale } from "@/lib/requestLocale";
 import "./globals.css";
 
 const geist = Geist({
@@ -23,29 +25,49 @@ export const viewport: Viewport = {
   themeColor: "#0f1113",
 };
 
+export const instant = false;
+
 export const metadata: Metadata = {
-  title: "Zyliad AI — Studio vidéo",
+  metadataBase: process.env.NEXT_PUBLIC_SITE_URL
+    ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
+    : new URL("http://localhost:3000"),
+  title: {
+    default: "Générateur de vidéos IA pour TikTok, Reels et Shorts | Zyliad",
+    template: "%s · Zyliad AI",
+  },
   description:
-    "Créez des films IA à partir d'un prompt, dans un studio créatif multi-modèles.",
+    "Zyliad est un studio IA qui transforme un prompt en vidéo finie en 5 minutes : scripts, images, personnages, montage et sous-titres.",
+  applicationName: "Zyliad AI",
+  authors: [{ name: "Zyliad AI" }],
+  creator: "Zyliad AI",
+  publisher: "Zyliad AI",
+  category: "technology",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const locale = await readRequestLocale();
+
   return (
     <html
-      lang="fr"
+      lang={locale}
       suppressHydrationWarning
+      data-theme="dark"
       className={`dark h-full antialiased ${geist.variable} ${geistMono.variable}`}
     >
       <body className="min-h-full flex flex-col bg-background font-sans text-foreground">
-        <Suspense
-          fallback={
-            <LanguageProvider initialLocale="fr">
-              <TooltipProvider>{children}</TooltipProvider>
-            </LanguageProvider>
-          }
-        >
-          <LocaleShell>{children}</LocaleShell>
-        </Suspense>
+        <ThemeProvider>
+          <Suspense
+            fallback={
+              <LanguageProvider initialLocale={locale}>
+                <TooltipProvider>
+                  <div className="min-h-full" />
+                </TooltipProvider>
+              </LanguageProvider>
+            }
+          >
+            <LocaleShell>{children}</LocaleShell>
+          </Suspense>
+        </ThemeProvider>
       </body>
     </html>
   );

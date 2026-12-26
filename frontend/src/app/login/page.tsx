@@ -3,11 +3,8 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AuthDecor } from "@/components/AuthDecor";
 import { PublicShell } from "@/components/PublicShell";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -37,59 +34,92 @@ export default function LoginPage() {
 
   return (
     <PublicShell>
-      <div className="hf-dot-grid flex min-h-[calc(100vh-92px)] items-center justify-center px-4 py-10">
-        <Card className="w-full max-w-md rounded-2xl border-0 bg-[#1c1e21] py-6 ring-white/10">
-          <CardHeader>
-            <CardTitle className="hf-display text-3xl text-white">Connexion</CardTitle>
-            <CardDescription>
-              Reprenez vos générations là où vous les avez laissées.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={onSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  className="h-11 rounded-xl bg-[#131416]"
-                  type="email"
-                  placeholder="Email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
+      <main className="zy-auth-main">
+        <AuthDecor />
+        <div className="zy-auth-frame hf-enter">
+          <section className="zy-auth-card" aria-labelledby="login-title">
+            <div className="zy-auth-card-inner">
+              <div className="zy-auth-titlebar" aria-hidden="true">
+                <span>zyliad://connexion</span>
+                <span className="zy-auth-titlebar-dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Mot de passe</Label>
-                <Input
-                  id="password"
-                  className="h-11 rounded-xl bg-[#131416]"
-                  type="password"
-                  placeholder="Mot de passe"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
+
+              <div className="zy-auth-body">
+                <header className="zy-auth-head">
+                  <h1 id="login-title">Connexion</h1>
+                  <p>Reprenez vos générations là où vous les avez laissées.</p>
+                </header>
+
+                <form onSubmit={onSubmit} className="zy-auth-form">
+                  <div className="zy-auth-field">
+                    <label htmlFor="email">Email</label>
+                    <input
+                      id="email"
+                      name="email"
+                      className="zy-auth-input"
+                      type="email"
+                      placeholder="vous@studio.fr"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      aria-invalid={error ? true : undefined}
+                      required
+                    />
+                  </div>
+                  <div className="zy-auth-field">
+                    <label htmlFor="password">Mot de passe</label>
+                    <input
+                      id="password"
+                      name="password"
+                      className="zy-auth-input"
+                      type="password"
+                      placeholder="Votre mot de passe"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      aria-invalid={error ? true : undefined}
+                      required
+                    />
+                  </div>
+                  {error ? (
+                    <p className="zy-auth-error" role="alert">
+                      {error}
+                    </p>
+                  ) : null}
+                  <button
+                    type="submit"
+                    className="zy-auth-submit"
+                    disabled={loading}
+                  >
+                    <span>{loading ? "Connexion…" : "Entrer"}</span>
+                    {loading ? null : (
+                      <span className="zy-auth-submit-arrow" aria-hidden="true">
+                        →
+                      </span>
+                    )}
+                  </button>
+                </form>
+
+                <div className="zy-auth-links">
+                  <p>
+                    Pas encore de compte ?{" "}
+                    <Link href="/signup">Créer un compte</Link>
+                  </p>
+                  <p className="zy-auth-legal">
+                    <Link href="/privacy">Confidentialité</Link>
+                    {" · "}
+                    <Link href="/terms">Conditions</Link>
+                  </p>
+                </div>
               </div>
-              {error && <p className="text-sm text-[#fa0019]">{error}</p>}
-              <Button
-                type="submit"
-                variant="brand"
-                disabled={loading}
-                className="h-11 w-full rounded-xl"
-              >
-                {loading ? "Connexion..." : "Entrer"}
-              </Button>
-            </form>
-            <p className="mt-6 text-sm text-[#828282]">
-              Pas encore de compte ?{" "}
-              <Link href="/signup" className="text-[#d1fe17]">
-                Créer un compte
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+            </div>
+          </section>
+        </div>
+      </main>
     </PublicShell>
   );
 }

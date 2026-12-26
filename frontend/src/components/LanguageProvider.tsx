@@ -35,12 +35,20 @@ export function LanguageProvider({
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
   useEffect(() => {
-    const stored = readStoredLocale();
-    if (stored !== initialLocale) {
-      setLocaleState(stored);
+    const path = window.location.pathname;
+    if (path === "/en" || path.startsWith("/en/")) {
+      setLocaleState("en");
+      persistLocale("en");
+      document.documentElement.lang = "en";
+      return;
     }
-    persistLocale(stored);
-    document.documentElement.lang = stored;
+
+    const stored = readStoredLocale();
+    const detected = stored ?? initialLocale;
+    const next = path === "/" ? "fr" : detected;
+    setLocaleState(next);
+    persistLocale(next);
+    document.documentElement.lang = next;
   }, [initialLocale]);
 
   const setLocale = useCallback((next: Locale) => {

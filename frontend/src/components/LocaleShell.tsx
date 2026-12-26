@@ -1,16 +1,17 @@
-import { cookies } from "next/headers";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { isLocale, LOCALE_KEY, type Locale } from "@/lib/i18n";
+import { readRequestLocale } from "@/lib/requestLocale";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export async function LocaleShell({ children }: { children: React.ReactNode }) {
-  const store = await cookies();
-  const raw = store.get(LOCALE_KEY)?.value ?? null;
-  const locale: Locale = isLocale(raw) ? raw : "fr";
+  const locale = await readRequestLocale();
 
   return (
     <LanguageProvider initialLocale={locale}>
-      <TooltipProvider>{children}</TooltipProvider>
+      <TooltipProvider>
+        {children}
+        <ThemeToggle />
+      </TooltipProvider>
     </LanguageProvider>
   );
 }

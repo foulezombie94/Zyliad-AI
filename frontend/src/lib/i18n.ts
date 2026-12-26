@@ -6,13 +6,61 @@ export function isLocale(value: string | null): value is Locale {
   return value === "fr" || value === "en";
 }
 
-export function readStoredLocale(): Locale {
-  if (typeof window === "undefined") return "fr";
+function localeFromTag(tag: string): Locale | null {
+  const normalized = tag.trim().toLowerCase();
+  if (normalized === "fr" || normalized.startsWith("fr-")) return "fr";
+  if (normalized === "en" || normalized.startsWith("en-")) return "en";
+  return null;
+}
+
+export function localeFromAcceptLanguage(header: string | null | undefined): Locale | null {
+  if (!header) return null;
+  const ranked = header
+    .split(",")
+    .map((part) => {
+      const [tag, ...params] = part.trim().split(";");
+      const qualityParam = params.find((param) => param.trim().startsWith("q="));
+      const quality = qualityParam ? Number(qualityParam.trim().slice(2)) : 1;
+      return {
+        tag: tag.trim(),
+        quality: Number.isFinite(quality) ? quality : 0,
+      };
+    })
+    .filter((item) => item.tag && item.quality > 0)
+    .sort((a, b) => b.quality - a.quality);
+
+  for (const item of ranked) {
+    const locale = localeFromTag(item.tag);
+    if (locale) return locale;
+  }
+  return null;
+}
+
+export function preferredLocale(input: {
+  cookie: string | null;
+  acceptLanguage?: string | null;
+}): Locale {
+  if (isLocale(input.cookie)) return input.cookie;
+  return localeFromAcceptLanguage(input.acceptLanguage) ?? "fr";
+}
+
+export function resolveLocale(input: {
+  path: string;
+  cookie: string | null;
+  acceptLanguage?: string | null;
+}): Locale {
+  if (input.path === "/en" || input.path.startsWith("/en/")) return "en";
+  if (input.path === "/" || input.path === "") return "fr";
+  return preferredLocale(input);
+}
+
+export function readStoredLocale(): Locale | null {
+  if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(LOCALE_KEY);
-    return isLocale(raw) ? raw : "fr";
+    return isLocale(raw) ? raw : null;
   } catch {
-    return "fr";
+    return null;
   }
 }
 
@@ -27,6 +75,7 @@ export function persistLocale(locale: Locale) {
 
 export const dictionaries = {
   fr: {
+    skipToContent: "Aller au contenu",
     search: "Recherche",
     home: "Accueil",
     credits: "Crédits",
@@ -244,6 +293,8 @@ export const dictionaries = {
     voiceOver: "Voix off",
     lipSync: "Lip-sync",
     homeHero: "Un studio créatif IA pour produire des films",
+    homePill: "120 crédits offerts",
+    homeModulesTitle: "Les six modules du studio",
     homeLead: "Génération, histoire, production, montage, personnages et contenu dans une seule interface.",
     openStudio: "Ouvrir le studio",
     homeCta: "Créer des vidéos en un clic",
@@ -359,6 +410,7 @@ export const dictionaries = {
     seriesLead: "Gérez vos histoires, personnages et épisodes.",
     seriesYours: "Vos séries",
     seriesCount: "séries",
+    seriesCountOne: "série",
     seriesCreate: "Créer une série",
     seriesCreateLead: "Ouvrez un univers et construisez votre histoire.",
     seriesName: "Nom de la série",
@@ -384,6 +436,28 @@ export const dictionaries = {
     seriesLockedTheme: "L'univers reste fixé pour toute la série.",
     seriesCustom: "Style custom",
     seriesEmptyHint: "Créez une série pour garder les mêmes personnages et la même histoire d'un épisode à l'autre.",
+    seriesUpdated: "Mis à jour",
+    seriesRetry: "Réessayer",
+    seriesLoadError: "Impossible de charger les séries.",
+    seriesLoading: "Chargement des séries",
+    seriesOpen: "Ouvrir",
+    seriesEdit: "Éditer",
+    seriesFilterAll: "Toutes",
+    seriesFilterLabel: "Filtrer par statut",
+    seriesSearchLabel: "Rechercher une série",
+    seriesSearchPlaceholder: "Rechercher une série…",
+    seriesSortLabel: "Trier par",
+    seriesSortRecent: "Récent",
+    seriesSortTitle: "Titre",
+    seriesViewLabel: "Affichage",
+    seriesViewGrid: "Grille",
+    seriesViewList: "Liste",
+    seriesCreateCard: "Créer une nouvelle série",
+    seriesCreateCardHint: "Commencez un nouveau projet ou utilisez un univers.",
+    seriesModelsTitle: "Univers recommandés",
+    seriesRecommendedLead: "Démarrez plus vite avec un univers visuel existant.",
+    seriesNoResults: "Aucune série ne correspond.",
+    seriesNoResultsHint: "Essayez un autre filtre ou une autre recherche.",
     seriesNewEpisode: "Nouvel épisode",
     seriesImageModel: "Modèle image",
     seriesVideoModel: "Modèle vidéo",
@@ -452,6 +526,7 @@ export const dictionaries = {
     explainerTitle: "Educational & Explainer",
   },
   en: {
+    skipToContent: "Skip to content",
     search: "Search",
     home: "Home",
     credits: "Credits",
@@ -669,6 +744,8 @@ export const dictionaries = {
     voiceOver: "Voice-over",
     lipSync: "Lip-sync",
     homeHero: "An AI creative studio for making films",
+    homePill: "120 free credits",
+    homeModulesTitle: "The six studio modules",
     homeLead: "Generation, story, production, editing, characters, and content in one interface.",
     openStudio: "Open the studio",
     homeCta: "Make videos in one click",
@@ -784,6 +861,7 @@ export const dictionaries = {
     seriesLead: "Manage your stories, characters and episodes.",
     seriesYours: "Your series",
     seriesCount: "series",
+    seriesCountOne: "series",
     seriesCreate: "Create a series",
     seriesCreateLead: "Start a new universe and build your story.",
     seriesName: "Series name",
@@ -809,6 +887,28 @@ export const dictionaries = {
     seriesLockedTheme: "The universe stays locked for the whole series.",
     seriesCustom: "Custom style",
     seriesEmptyHint: "Create a series to keep the same characters and story from episode to episode.",
+    seriesUpdated: "Updated",
+    seriesRetry: "Retry",
+    seriesLoadError: "Could not load series.",
+    seriesLoading: "Loading series",
+    seriesOpen: "Open",
+    seriesEdit: "Edit",
+    seriesFilterAll: "All",
+    seriesFilterLabel: "Filter by status",
+    seriesSearchLabel: "Search a series",
+    seriesSearchPlaceholder: "Search a series…",
+    seriesSortLabel: "Sort by",
+    seriesSortRecent: "Recent",
+    seriesSortTitle: "Title",
+    seriesViewLabel: "View",
+    seriesViewGrid: "Grid",
+    seriesViewList: "List",
+    seriesCreateCard: "Create a new series",
+    seriesCreateCardHint: "Start a new project or use a universe.",
+    seriesModelsTitle: "Recommended universes",
+    seriesRecommendedLead: "Start faster with an existing visual universe.",
+    seriesNoResults: "No series match.",
+    seriesNoResultsHint: "Try another filter or search.",
     seriesNewEpisode: "New episode",
     seriesImageModel: "Image model",
     seriesVideoModel: "Video model",

@@ -247,7 +247,7 @@ export function AskComposer({
               key={suggestion}
               type="button"
               onClick={() => onChange(suggestion)}
-              className="shrink-0 whitespace-nowrap rounded-full bg-[#141618] px-3 py-1.5 text-xs text-[#bdbdbd] ring-1 ring-white/[0.08] transition-colors hover:text-white sm:py-1"
+              className="shrink-0 whitespace-nowrap rounded-full bg-[#f8f9f4] px-3 py-1.5 text-xs text-[#55564f] ring-1 ring-[#1c1c19]/[0.08] transition-colors hover:text-[#1c1c19] sm:py-1"
             >
               {suggestion}
             </button>
@@ -257,12 +257,12 @@ export function AskComposer({
 
       <div
         className={cn(
-          "rounded-[20px] bg-[#141618] p-2.5 ring-1 ring-white/[0.08] focus-within:ring-[#d1fe17]/50 sm:rounded-[22px] sm:p-3 [@media(max-height:460px)]:rounded-2xl [@media(max-height:460px)]:p-2",
-          dragging && "ring-[#d1fe17]",
+          "rounded-[20px] bg-[#f8f9f4] p-2.5 ring-1 ring-[#1c1c19]/[0.08] focus-within:ring-[#0b83e6]/40 sm:rounded-[22px] sm:p-3 [@media(max-height:460px)]:rounded-2xl [@media(max-height:460px)]:p-2",
+          dragging && "ring-[#1c1c19]",
         )}
       >
         {dragging ? (
-          <p className="mb-2 px-1 text-xs text-[#d1fe17]">{t.askDropFiles}</p>
+          <p className="mb-2 px-1 text-xs text-[#55750a]">{t.askDropFiles}</p>
         ) : null}
 
         {attachments.length > 0 ? (
@@ -270,21 +270,21 @@ export function AskComposer({
             {attachments.map((file) => (
               <div
                 key={file.id}
-                className="flex max-w-[180px] shrink-0 items-center gap-2 rounded-xl bg-[#101114] px-2 py-1.5 ring-1 ring-white/[0.08] sm:max-w-[220px]"
+                className="flex max-w-[180px] shrink-0 items-center gap-2 rounded-xl bg-[#ffffff] px-2 py-1.5 ring-1 ring-[#1c1c19]/[0.08] sm:max-w-[220px]"
               >
                 {file.previewUrl ? (
                   <img src={file.previewUrl} alt="" className="size-8 shrink-0 rounded-md object-cover" />
                 ) : (
-                  <span className="grid size-8 shrink-0 place-items-center rounded-md bg-white/[0.04] text-[#9a9a9a]">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-md bg-[#1c1c19]/[0.04] text-[#6b6c66]">
                     <Paperclip size={14} />
                   </span>
                 )}
-                <span className="min-w-0 flex-1 truncate text-xs text-white">{file.name}</span>
+                <span className="min-w-0 flex-1 truncate text-xs text-[#1c1c19]">{file.name}</span>
                 <button
                   type="button"
                   aria-label={t.askRemoveFile}
                   onClick={() => removeAttachment(file.id)}
-                  className="grid size-6 shrink-0 place-items-center rounded-md text-[#828282] hover:bg-white/[0.06] hover:text-white"
+                  className="grid size-6 shrink-0 place-items-center rounded-md text-[#6b6c66] hover:bg-[#1c1c19]/[0.06] hover:text-[#1c1c19]"
                 >
                   <X size={12} />
                 </button>
@@ -298,7 +298,7 @@ export function AskComposer({
             <button
               type="button"
               onClick={() => setMode("auto")}
-              className="inline-flex items-center gap-1 rounded-full bg-[#d1fe17]/12 px-2.5 py-1 text-[11px] text-[#d1fe17]"
+              className="inline-flex items-center gap-1 rounded-full bg-[#eaf3c4] px-2.5 py-1 text-[11px] text-[#55750a]"
             >
               {modes.find((item) => item.id === mode)?.label}
               <X size={11} />
@@ -314,7 +314,7 @@ export function AskComposer({
           onPaste={onPaste}
           placeholder={t.askPlaceholder}
           rows={1}
-          className="min-h-[44px] max-h-[168px] w-full resize-none rounded-none border-0 bg-transparent px-1 py-1 text-[16px] leading-6 text-white shadow-none outline-none placeholder:text-[#7a7a7a] focus-visible:border-0 focus-visible:ring-0 sm:min-h-[52px] sm:text-[15px] dark:bg-transparent [@media(max-height:460px)]:min-h-[36px] [@media(max-height:460px)]:max-h-[84px] [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:leading-5"
+          className="min-h-[44px] max-h-[168px] w-full resize-none rounded-none border-0 bg-transparent px-1 py-1 text-[16px] leading-6 text-[#1c1c19] shadow-none outline-none placeholder:text-[#86877f] focus-visible:border-0 focus-visible:ring-0 sm:min-h-[52px] sm:text-[15px] dark:bg-transparent [@media(max-height:460px)]:min-h-[36px] [@media(max-height:460px)]:max-h-[84px] [@media(max-height:460px)]:py-0.5 [@media(max-height:460px)]:leading-5"
         />
 
         <div className="mt-1.5 flex items-center justify-between gap-1.5 sm:mt-2 sm:gap-2 [@media(max-height:460px)]:mt-1">
@@ -335,7 +335,7 @@ export function AskComposer({
                 <button
                   type="button"
                   aria-label={t.askAdd}
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-white/[0.045] text-[#ececec] ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.08] hover:text-white"
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-[#1c1c19]/[0.045] text-[#1c1c19] ring-1 ring-[#1c1c19]/[0.08] transition-colors hover:bg-[#1c1c19]/[0.08] hover:text-[#1c1c19]"
                 >
                   <AskPlusIcon className="size-3.5" />
                 </button>
@@ -345,21 +345,21 @@ export function AskComposer({
                 align="start"
                 sideOffset={8}
                 collisionPadding={12}
-                className="max-h-[min(52vh,320px)] w-[min(216px,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border-white/10 bg-[#17191c] p-1 text-[#d4d4d4] shadow-[0_18px_40px_rgba(0,0,0,0.5)] supports-[height:100dvh]:max-h-[min(52dvh,320px)] sm:max-h-[68dvh] sm:w-60 sm:p-1.5"
+                className="max-h-[min(52vh,320px)] w-[min(216px,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border-[#1c1c19]/10 bg-[#ffffff] p-1 text-[#3f403b] shadow-[0_18px_40px_rgba(0,0,0,0.5)] supports-[height:100dvh]:max-h-[min(52dvh,320px)] sm:max-h-[68dvh] sm:w-60 sm:p-1.5"
               >
-                <DropdownMenuLabel className="px-2 py-1 text-[10px] text-[#828282] sm:py-1.5 sm:text-[11px]">
+                <DropdownMenuLabel className="px-2 py-1 text-[10px] text-[#6b6c66] sm:py-1.5 sm:text-[11px]">
                   {t.askAdd}
                 </DropdownMenuLabel>
                 <DropdownMenuItem
                   onClick={() => fileRef.current?.click()}
                   className="gap-2 rounded-xl px-2 py-1.5 sm:gap-2.5 sm:py-2"
                 >
-                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-white sm:size-8">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#1c1c19] sm:size-8">
                     <Paperclip size={13} className="sm:size-[14px]" />
                   </span>
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-xs text-white sm:text-sm">{t.askAddFiles}</span>
-                    <span className="truncate text-[10px] text-[#828282] sm:text-[11px]">{t.askAddFilesHint}</span>
+                    <span className="truncate text-xs text-[#1c1c19] sm:text-sm">{t.askAddFiles}</span>
+                    <span className="truncate text-[10px] text-[#6b6c66] sm:text-[11px]">{t.askAddFilesHint}</span>
                   </span>
                 </DropdownMenuItem>
                 {onOpenCharacterDialog ? (
@@ -367,14 +367,14 @@ export function AskComposer({
                     onClick={() => onOpenCharacterDialog("simple")}
                     className="gap-2 rounded-xl px-2 py-1.5 sm:gap-2.5 sm:py-2"
                   >
-                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#d1fe17]/12 text-[#d1fe17] sm:size-8">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#eaf3c4] text-[#55750a] sm:size-8">
                       <ImagePlus size={13} className="sm:size-[14px]" />
                     </span>
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-xs text-white sm:text-sm">
+                      <span className="truncate text-xs text-[#1c1c19] sm:text-sm">
                         {locale === "en" ? "Add character" : "Ajouter sans IA"}
                       </span>
-                      <span className="truncate text-[10px] text-[#828282] sm:text-[11px]">
+                      <span className="truncate text-[10px] text-[#6b6c66] sm:text-[11px]">
                         {locale === "en"
                           ? "Name, photo & description"
                           : "Nom, photo et description"}
@@ -382,8 +382,8 @@ export function AskComposer({
                     </span>
                   </DropdownMenuItem>
                 ) : null}
-                <DropdownMenuSeparator className="bg-white/10" />
-                <DropdownMenuLabel className="px-2 py-1 text-[10px] text-[#828282] sm:py-1.5 sm:text-[11px]">
+                <DropdownMenuSeparator className="bg-[#1c1c19]/10" />
+                <DropdownMenuLabel className="px-2 py-1 text-[10px] text-[#6b6c66] sm:py-1.5 sm:text-[11px]">
                   {t.askModes}
                 </DropdownMenuLabel>
                 {modes.map((item) => {
@@ -400,7 +400,7 @@ export function AskComposer({
                       }}
                       className="gap-2 rounded-xl px-2 py-1.5 text-xs sm:gap-2.5 sm:py-2 sm:text-sm"
                     >
-                      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-white sm:size-8">
+                      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#1c1c19] sm:size-8">
                         <Icon size={13} className="sm:size-[14px]" />
                       </span>
                       {item.label}
@@ -444,7 +444,7 @@ export function AskComposer({
           )}
         </div>
       </div>
-      <p className="truncate px-1 text-center text-[10px] leading-4 text-[#6f6f6f] sm:whitespace-normal sm:text-left sm:text-[11px] [@media(max-height:460px)]:hidden">
+      <p className="truncate px-1 text-center text-[10px] leading-4 text-[#6b6c66] sm:whitespace-normal sm:text-left sm:text-[11px] [@media(max-height:460px)]:hidden">
         {pipelineModel("llm", pipeline.llm).name} · {pipelineModel("image", pipeline.image).name} · {selectedVideo.name} · {pipelineModel("audio", pipeline.audio).name} · {pipelineModel("subtitle", pipeline.subtitle).name}
       </p>
     </form>

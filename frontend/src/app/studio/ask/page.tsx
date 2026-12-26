@@ -191,15 +191,15 @@ export default function AskZyliadPage() {
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#0c0d0f]">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-3 py-2.5 sm:px-4 sm:py-3 md:px-6 [@media(max-height:460px)]:hidden">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#ffffff]">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#1c1c19]/[0.06] px-3 py-2.5 sm:px-4 sm:py-3 md:px-6 [@media(max-height:460px)]:hidden">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-white">{t.askTitle}</p>
-          <p className="truncate text-xs text-[#828282] sm:whitespace-normal">{t.askLead}</p>
+          <p className="text-sm font-medium text-[#1c1c19]">{t.askTitle}</p>
+          <p className="truncate text-xs text-[#6b6c66] sm:whitespace-normal">{t.askLead}</p>
         </div>
         <Badge
           variant="outline"
-          className="shrink-0 whitespace-nowrap rounded-md border-white/10 text-[10px] text-[#828282] sm:text-xs"
+          className="shrink-0 whitespace-nowrap rounded-md border-[#1c1c19]/10 text-[10px] text-[#6b6c66] sm:text-xs"
         >
           {t.askAgent}
         </Badge>
@@ -208,16 +208,16 @@ export default function AskZyliadPage() {
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 sm:py-6 md:px-6 [@media(max-height:460px)]:py-2">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 sm:gap-5 [@media(max-height:460px)]:gap-2.5">
           {messages.length === 0 ? (
-            <div className="rounded-2xl bg-[#141618] px-4 py-5 ring-1 ring-white/[0.08] sm:px-5 sm:py-8 [@media(max-height:460px)]:px-3.5 [@media(max-height:460px)]:py-3">
+            <div className="rounded-2xl bg-[#f8f9f4] px-4 py-5 ring-1 ring-[#1c1c19]/[0.08] sm:px-5 sm:py-8 [@media(max-height:460px)]:px-3.5 [@media(max-height:460px)]:py-3">
               <div className="flex items-start gap-3 sm:items-center [@media(max-height:460px)]:items-center [@media(max-height:460px)]:gap-2.5">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#d1fe17] text-[#1a1a1a] [@media(max-height:460px)]:size-8 [@media(max-height:460px)]:rounded-lg">
                   <Sparkles className="size-[18px] [@media(max-height:460px)]:size-4" />
                 </span>
                 <div className="min-w-0">
-                  <h1 className="text-base font-medium text-white sm:text-lg [@media(max-height:460px)]:text-sm">
+                  <h1 className="text-base font-medium text-[#1c1c19] sm:text-lg [@media(max-height:460px)]:text-sm">
                     {t.askTitle}
                   </h1>
-                  <p className="text-xs leading-5 text-[#828282] sm:text-sm [@media(max-height:460px)]:truncate [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-4">
+                  <p className="text-xs leading-5 text-[#6b6c66] sm:text-sm [@media(max-height:460px)]:truncate [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-4">
                     {t.askEmpty}
                   </p>
                 </div>
@@ -235,7 +235,7 @@ export default function AskZyliadPage() {
                         attachments: [],
                       })
                     }
-                    className="rounded-xl bg-[#101114] px-3 py-2.5 text-left text-[13px] leading-5 text-[#d4d4d4] ring-1 ring-white/[0.06] transition-colors active:bg-white/[0.04] hover:ring-white/20 sm:py-3 sm:text-sm [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-4"
+                    className="rounded-xl bg-[#ffffff] px-3 py-2.5 text-left text-[13px] leading-5 text-[#3f403b] ring-1 ring-[#1c1c19]/[0.06] transition-colors active:bg-[#1c1c19]/[0.04] hover:ring-[#1c1c19]/20 sm:py-3 sm:text-sm [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:text-[11px] [@media(max-height:460px)]:leading-4"
                   >
                     {starter}
                   </button>
@@ -253,7 +253,7 @@ export default function AskZyliadPage() {
                     "max-w-[92%] break-words rounded-2xl px-3.5 py-2.5 text-[14px] leading-6 sm:max-w-[85%] sm:px-4 sm:py-3 sm:text-sm",
                     message.role === "user"
                       ? "bg-[#d1fe17] text-[#1a1a1a]"
-                      : "bg-[#141618] text-[#e8e8e8] ring-1 ring-white/[0.08]",
+                      : "bg-[#f8f9f4] text-[#1c1c19] ring-1 ring-[#1c1c19]/[0.08]",
                   )}
                 >
                   {message.images?.length ? (
@@ -276,13 +276,13 @@ export default function AskZyliadPage() {
                       {message.tools.map((tool) => (
                         <div
                           key={`${message.id}-${tool.name}`}
-                          className="rounded-xl bg-[#101114] px-3 py-2 ring-1 ring-white/[0.06]"
+                          className="rounded-xl bg-[#ffffff] px-3 py-2 ring-1 ring-[#1c1c19]/[0.06]"
                         >
                           <div className="flex flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-                            <p className="text-xs font-medium text-white">{tool.label}</p>
-                            <span className="text-[11px] text-[#828282]">{tool.status}</span>
+                            <p className="text-xs font-medium text-[#1c1c19]">{tool.label}</p>
+                            <span className="text-[11px] text-[#6b6c66]">{tool.status}</span>
                           </div>
-                          <p className="mt-1 whitespace-pre-wrap break-words text-xs text-[#9a9a9a]">
+                          <p className="mt-1 whitespace-pre-wrap break-words text-xs text-[#6b6c66]">
                             {tool.summary}
                           </p>
                         </div>
@@ -309,14 +309,14 @@ export default function AskZyliadPage() {
             ))
           )}
           {loading ? (
-            <p className="text-sm text-[#828282]">{t.askThinking}</p>
+            <p className="text-sm text-[#6b6c66]">{t.askThinking}</p>
           ) : null}
-          {error ? <p className="break-words text-sm text-[#fa0019]">{error}</p> : null}
+          {error ? <p className="break-words text-sm text-[#d3182a]">{error}</p> : null}
           <div ref={endRef} />
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-white/[0.06] bg-[#0c0d0f] px-3 py-2.5 sm:px-4 sm:py-4 md:px-6 [@media(max-height:460px)]:py-1.5">
+      <div className="shrink-0 border-t border-[#1c1c19]/[0.06] bg-[#ffffff] px-3 py-2.5 sm:px-4 sm:py-4 md:px-6 [@media(max-height:460px)]:py-1.5">
         <AskComposer
           value={input}
           onChange={setInput}

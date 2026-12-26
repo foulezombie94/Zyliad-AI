@@ -48,14 +48,16 @@ export function SeriesCreateDialog({
   open,
   onOpenChange,
   onCreated,
+  initialTheme,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (series: Series) => void;
+  initialTheme?: ThemeId;
 }) {
   const { locale, t } = useLanguage();
   const [step, setStep] = useState(1);
-  const [theme, setTheme] = useState<ThemeId>("fruit");
+  const [theme, setTheme] = useState<ThemeId>(initialTheme ?? "fruit");
   const [custom, setCustom] = useState(false);
   const [customStyle, setCustomStyle] = useState("");
   const [title, setTitle] = useState("");
@@ -76,13 +78,19 @@ export function SeriesCreateDialog({
     };
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    setTheme(initialTheme ?? "fruit");
+    setCustom(false);
+  }, [open, initialTheme]);
+
   function resetWizard() {
     if (redirectTimer.current) {
       clearTimeout(redirectTimer.current);
       redirectTimer.current = null;
     }
     setStep(1);
-    setTheme("fruit");
+    setTheme(initialTheme ?? "fruit");
     setCustom(false);
     setCustomStyle("");
     setTitle("");
@@ -241,23 +249,26 @@ export function SeriesCreateDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[calc(100vh-1.5rem)] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden border-white/10 bg-[#161616] p-0 text-white supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-w-4xl">
+      <DialogContent
+        overlayClassName="bg-black/70"
+        className="flex max-h-[calc(100vh-1.5rem)] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden border-[#1c1c19]/10 bg-[#ffffff] p-0 text-[#1c1c19] supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-w-4xl"
+      >
         {/* Pinned Header */}
         <DialogHeader className="shrink-0 gap-1.5 px-4 pt-4 pb-3 sm:px-5 sm:pt-4">
           <div className="flex items-center justify-between gap-2 pr-8">
-            <DialogTitle className="text-base font-semibold text-white sm:text-lg">
+            <DialogTitle className="text-base font-semibold text-[#1c1c19] sm:text-lg">
               {t.seriesCreate}
             </DialogTitle>
             {!createdSeries ? (
               <Badge
                 variant="outline"
-                className="border-white/10 bg-white/[0.04] text-[11px] text-[#b8b8b8]"
+                className="border-[#1c1c19]/10 bg-[#1c1c19]/[0.04] text-[11px] text-[#55564f]"
               >
                 {t.seriesStepCounter} {step}/{TOTAL_STEPS}
               </Badge>
             ) : null}
           </div>
-          <DialogDescription className="text-xs text-[#828282] sm:text-sm">
+          <DialogDescription className="text-xs text-[#6b6c66] sm:text-sm">
             {createdSeries
               ? t.seriesCreatedLead
               : step === 1
@@ -272,20 +283,20 @@ export function SeriesCreateDialog({
 
         {createdSeries ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-            <div className="flex w-full max-w-md flex-col items-center rounded-2xl bg-[#101114] px-6 py-8 ring-1 ring-[#d1fe17]/30">
-              <span className="grid size-14 place-items-center rounded-2xl bg-[#d1fe17]/15 text-[#d1fe17]">
+            <div className="flex w-full max-w-md flex-col items-center rounded-2xl bg-[#ffffff] px-6 py-8 ring-1 ring-[#1c1c19]/18">
+              <span className="grid size-14 place-items-center rounded-2xl bg-[#eaf3c4] text-[#55750a]">
                 <CheckCircle2 size={30} />
               </span>
-              <h3 className="mt-4 text-lg font-semibold text-white">{t.seriesCreatedTitle}</h3>
-              <p className="mt-1 text-sm text-[#b8b8b8]">{createdSeries.title}</p>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-[#828282]">
-                <Badge variant="outline" className="border-white/10 text-[#b8b8b8]">
+              <h3 className="mt-4 text-lg font-semibold text-[#1c1c19]">{t.seriesCreatedTitle}</h3>
+              <p className="mt-1 text-sm text-[#55564f]">{createdSeries.title}</p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-[#6b6c66]">
+                <Badge variant="outline" className="border-[#1c1c19]/10 text-[#55564f]">
                   {selectedImageModel.name}
                 </Badge>
-                <Badge variant="outline" className="border-white/10 text-[#b8b8b8]">
+                <Badge variant="outline" className="border-[#1c1c19]/10 text-[#55564f]">
                   {selectedVideoModel.name}
                 </Badge>
-                <Badge variant="outline" className="border-white/10 text-[#b8b8b8]">
+                <Badge variant="outline" className="border-[#1c1c19]/10 text-[#55564f]">
                   {selectedFormat.label}
                 </Badge>
               </div>
@@ -316,14 +327,15 @@ export function SeriesCreateDialog({
                     <button
                       key={item.id}
                       type="button"
+                      aria-current={active ? "step" : undefined}
                       onClick={() => jumpToStep(item.id)}
                       className={cn(
-                        "flex items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-left ring-1 transition-all sm:justify-start sm:gap-2 sm:px-2.5 sm:py-2",
+                        "flex items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-left ring-1 hf-motion sm:justify-start sm:gap-2 sm:px-2.5 sm:py-2",
                         active
-                          ? "bg-[#1a1d14] text-white ring-[#d1fe17]"
+                          ? "bg-[#ebece7] text-[#1c1c19] ring-[#1c1c19]"
                           : done
-                            ? "bg-[#101114] text-white ring-white/15 hover:ring-white/30"
-                            : "bg-[#101114]/70 text-[#828282] ring-white/[0.06] hover:text-white",
+                            ? "bg-[#ffffff] text-[#1c1c19] ring-[#1c1c19]/15 hover:ring-[#1c1c19]/30"
+                            : "bg-[#ffffff]/80 text-[#6b6c66] ring-[#1c1c19]/[0.06] hover:text-[#1c1c19]",
                       )}
                     >
                       <span
@@ -332,8 +344,8 @@ export function SeriesCreateDialog({
                           active
                             ? "bg-[#d1fe17] text-black"
                             : done
-                              ? "bg-[#d1fe17]/20 text-[#d1fe17]"
-                              : "bg-white/[0.06] text-[#828282]",
+                              ? "bg-[#e1efae] text-[#55750a]"
+                              : "bg-[#1c1c19]/[0.06] text-[#6b6c66]",
                         )}
                       >
                         {done ? <Check size={11} strokeWidth={3} /> : item.id}
@@ -341,14 +353,15 @@ export function SeriesCreateDialog({
                       <span className="hidden truncate text-xs font-medium sm:inline">
                         {item.label}
                       </span>
+                      <span className="sr-only sm:hidden">{item.label}</span>
                       <Icon size={12} className="shrink-0 opacity-60 sm:hidden" />
                     </button>
                   );
                 })}
               </div>
-              <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+              <div className="h-1 w-full overflow-hidden rounded-full bg-[#1c1c19]/[0.06]">
                 <div
-                  className="h-full rounded-full bg-[#d1fe17] transition-all duration-300"
+                  className="h-full rounded-full bg-[#d1fe17] transition-[width] duration-300 ease-out"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -366,6 +379,7 @@ export function SeriesCreateDialog({
                         <button
                           key={item.id}
                           type="button"
+                          aria-pressed={isSelected}
                           title={locale === "en" ? item.hintEn : item.hintFr}
                           onClick={() => {
                             setCustom(false);
@@ -373,10 +387,10 @@ export function SeriesCreateDialog({
                             setError(null);
                           }}
                           className={cn(
-                            "group relative overflow-hidden rounded-xl text-left ring-1 transition-all",
+                            "group relative overflow-hidden rounded-xl text-left ring-1 hf-motion",
                             isSelected
-                              ? "ring-[#d1fe17]"
-                              : "ring-white/[0.08] hover:ring-white/25",
+                              ? "ring-[#1c1c19]"
+                              : "ring-[#1c1c19]/[0.08] hover:ring-[#1c1c19]/25",
                           )}
                         >
                           <div className="relative aspect-[16/10] sm:aspect-[16/9]">
@@ -394,8 +408,8 @@ export function SeriesCreateDialog({
                               </span>
                             ) : null}
                           </div>
-                          <div className="bg-[#101114] px-1.5 py-1 sm:px-2 sm:py-1.5">
-                            <p className="truncate text-[10px] font-medium text-white sm:text-xs">
+                          <div className="bg-[#ffffff] px-1.5 py-1 sm:px-2 sm:py-1.5">
+                            <p className="truncate text-[10px] font-medium text-[#1c1c19] sm:text-xs">
                               {item.name}
                             </p>
                           </div>
@@ -404,33 +418,34 @@ export function SeriesCreateDialog({
                     })}
                     <button
                       type="button"
+                      aria-pressed={custom}
                       onClick={() => {
                         setCustom(true);
                         setError(null);
                       }}
                       className={cn(
-                        "flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-xl bg-[#101114] px-2 text-center ring-1 transition-all sm:min-h-[96px] sm:gap-1.5",
+                        "flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-xl bg-[#ffffff] px-2 text-center ring-1 hf-motion sm:min-h-[96px] sm:gap-1.5",
                         custom
-                          ? "bg-[#1a1d14] text-white ring-[#d1fe17]"
-                          : "text-[#b8b8b8] ring-white/[0.08] hover:ring-white/25",
+                          ? "bg-[#ebece7] text-[#1c1c19] ring-[#1c1c19]"
+                          : "text-[#55564f] ring-[#1c1c19]/[0.08] hover:ring-[#1c1c19]/25",
                       )}
                     >
                       <span
                         className={cn(
                           "grid size-7 place-items-center rounded-lg sm:size-8",
-                          custom ? "bg-[#d1fe17] text-black" : "bg-white/[0.06] text-[#d1fe17]",
+                          custom ? "bg-[#d1fe17] text-black" : "bg-[#1c1c19]/[0.06] text-[#55750a]",
                         )}
                       >
                         <Palette size={14} />
                       </span>
-                      <p className="text-[10px] font-medium text-white sm:text-xs">
+                      <p className="text-[10px] font-medium text-[#1c1c19] sm:text-xs">
                         {t.seriesCustom}
                       </p>
                     </button>
                   </div>
 
                   {custom ? (
-                    <div className="grid gap-1.5 rounded-xl bg-[#101114] p-2.5 ring-1 ring-white/[0.08]">
+                    <div className="grid gap-1.5 rounded-xl bg-[#ffffff] p-2.5 ring-1 ring-[#1c1c19]/[0.08]">
                       <Label htmlFor="series-custom" className="text-xs">
                         {t.seriesCustom}
                       </Label>
@@ -487,26 +502,26 @@ export function SeriesCreateDialog({
                             aria-pressed={active}
                             onClick={() => setFormat(item.id)}
                             className={cn(
-                              "flex items-center gap-3 rounded-xl bg-[#101114] p-2.5 text-left ring-1 transition-all sm:p-3",
+                              "flex items-center gap-3 rounded-xl bg-[#ffffff] p-2.5 text-left ring-1 hf-motion sm:p-3",
                               active
-                                ? "bg-[#1a1d14] ring-[#d1fe17]"
-                                : "ring-white/[0.08] hover:ring-white/20",
+                                ? "bg-[#ebece7] ring-[#1c1c19]"
+                                : "ring-[#1c1c19]/[0.08] hover:ring-[#1c1c19]/20",
                             )}
                           >
-                            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/[0.04] sm:size-10">
+                            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.04] sm:size-10">
                               <span
                                 className={cn(
                                   "rounded-[3px] ring-1",
                                   item.boxClass,
                                   active
-                                    ? "bg-[#d1fe17]/20 ring-[#d1fe17]"
-                                    : "bg-white/[0.04] ring-white/30",
+                                    ? "bg-[#e1efae] ring-[#1c1c19]"
+                                    : "bg-[#1c1c19]/[0.04] ring-[#1c1c19]/30",
                                 )}
                               />
                             </span>
                             <div className="min-w-0">
-                              <p className="text-xs font-medium text-white">{item.label}</p>
-                              <p className="mt-0.5 text-[11px] text-[#828282]">{item.hint}</p>
+                              <p className="text-xs font-medium text-[#1c1c19]">{item.label}</p>
+                              <p className="mt-0.5 text-[11px] text-[#6b6c66]">{item.hint}</p>
                             </div>
                           </button>
                         );
@@ -522,19 +537,19 @@ export function SeriesCreateDialog({
                   <div className="grid gap-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#d1fe17]">
+                        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.06] text-[#55750a]">
                           <ImageIcon size={13} />
                         </span>
-                        <h3 className="text-xs font-medium text-white sm:text-sm">
+                        <h3 className="text-xs font-medium text-[#1c1c19] sm:text-sm">
                           {t.seriesPhotoModel}
                         </h3>
-                        <span className="hidden text-[11px] text-[#828282] md:inline">
+                        <span className="hidden text-[11px] text-[#6b6c66] md:inline">
                           · {t.seriesPhotoModelHint}
                         </span>
                       </div>
                       <Badge
                         variant="outline"
-                        className="shrink-0 border-[#d1fe17]/40 bg-[#d1fe17]/10 text-[10px] text-[#d1fe17] sm:text-[11px]"
+                        className="shrink-0 border-[#1c1c19]/25 bg-[#eaf3c4] text-[10px] text-[#55750a] sm:text-[11px]"
                       >
                         {selectedImageModel.name}
                       </Badge>
@@ -557,19 +572,19 @@ export function SeriesCreateDialog({
                   <div className="grid gap-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#d1fe17]">
+                        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.06] text-[#55750a]">
                           <Film size={13} />
                         </span>
-                        <h3 className="text-xs font-medium text-white sm:text-sm">
+                        <h3 className="text-xs font-medium text-[#1c1c19] sm:text-sm">
                           {t.seriesVideoModel}
                         </h3>
-                        <span className="hidden text-[11px] text-[#828282] md:inline">
+                        <span className="hidden text-[11px] text-[#6b6c66] md:inline">
                           · {t.seriesVideoModelHint}
                         </span>
                       </div>
                       <Badge
                         variant="outline"
-                        className="shrink-0 border-[#d1fe17]/40 bg-[#d1fe17]/10 text-[10px] text-[#d1fe17] sm:text-[11px]"
+                        className="shrink-0 border-[#1c1c19]/25 bg-[#eaf3c4] text-[10px] text-[#55750a] sm:text-[11px]"
                       >
                         {selectedVideoModel.name}
                       </Badge>
@@ -595,12 +610,12 @@ export function SeriesCreateDialog({
               {step === 4 ? (
                 <div className="grid gap-3">
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="flex items-center justify-between gap-3 rounded-xl bg-[#101114] px-3 py-2.5 ring-1 ring-white/[0.08]">
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-[#ffffff] px-3 py-2.5 ring-1 ring-[#1c1c19]/[0.08]">
                       <div>
-                        <p className="text-xs font-medium text-white sm:text-sm">
+                        <p className="text-xs font-medium text-[#1c1c19] sm:text-sm">
                           {t.seriesSubtitles}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-[#828282]">
+                        <p className="mt-0.5 text-[11px] text-[#6b6c66]">
                           {t.seriesSubtitlesHint}
                         </p>
                       </div>
@@ -610,12 +625,12 @@ export function SeriesCreateDialog({
                         aria-label={t.seriesSubtitles}
                       />
                     </div>
-                    <div className="flex items-center justify-between gap-3 rounded-xl bg-[#101114] px-3 py-2.5 ring-1 ring-white/[0.08]">
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-[#ffffff] px-3 py-2.5 ring-1 ring-[#1c1c19]/[0.08]">
                       <div>
-                        <p className="text-xs font-medium text-white sm:text-sm">
+                        <p className="text-xs font-medium text-[#1c1c19] sm:text-sm">
                           {t.seriesMusic}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-[#828282]">{t.seriesMusicHint}</p>
+                        <p className="mt-0.5 text-[11px] text-[#6b6c66]">{t.seriesMusicHint}</p>
                       </div>
                       <Switch
                         checked={music}
@@ -625,13 +640,13 @@ export function SeriesCreateDialog({
                     </div>
                   </div>
 
-                  <div className="overflow-hidden rounded-2xl bg-[#101114] ring-1 ring-white/[0.08]">
+                  <div className="overflow-hidden rounded-2xl bg-[#ffffff] ring-1 ring-[#1c1c19]/[0.08]">
                     <div className="flex flex-col gap-3 p-3.5 sm:flex-row sm:gap-4 sm:p-4">
-                      <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden rounded-xl bg-[#1c1e21] sm:aspect-[16/10] sm:w-44">
+                      <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden rounded-xl bg-[#f8f9f4] sm:aspect-[16/10] sm:w-44">
                         {custom ? (
                           <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-3 text-center">
-                            <Palette size={20} className="text-[#d1fe17]" />
-                            <span className="text-xs font-medium text-white">{t.seriesCustom}</span>
+                            <Palette size={20} className="text-[#55750a]" />
+                            <span className="text-xs font-medium text-[#1c1c19]">{t.seriesCustom}</span>
                           </div>
                         ) : (
                           <Image
@@ -645,34 +660,34 @@ export function SeriesCreateDialog({
                       </div>
                       <div className="min-w-0 flex-1 space-y-2.5">
                         <div>
-                          <h3 className="truncate text-sm font-semibold text-white sm:text-base">
+                          <h3 className="truncate text-sm font-semibold text-[#1c1c19] sm:text-base">
                             {title.trim()}
                           </h3>
                           {logline.trim() ? (
-                            <p className="mt-0.5 line-clamp-2 text-xs text-[#9a9a9a]">
+                            <p className="mt-0.5 line-clamp-2 text-xs text-[#6b6c66]">
                               {logline.trim()}
                             </p>
                           ) : null}
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-xs">
-                          <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
-                            <p className="text-[10px] uppercase tracking-wider text-[#828282]">
+                          <div className="rounded-lg bg-[#1c1c19]/[0.03] px-2.5 py-1.5">
+                            <p className="text-[10px] uppercase tracking-wider text-[#6b6c66]">
                               {t.seriesSummaryStyle}
                             </p>
-                            <p className="mt-0.5 truncate font-medium text-white">
+                            <p className="mt-0.5 truncate font-medium text-[#1c1c19]">
                               {custom ? customStyle.trim() || t.seriesCustom : selectedTheme.name}
                             </p>
                           </div>
-                          <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
-                            <p className="text-[10px] uppercase tracking-wider text-[#828282]">
+                          <div className="rounded-lg bg-[#1c1c19]/[0.03] px-2.5 py-1.5">
+                            <p className="text-[10px] uppercase tracking-wider text-[#6b6c66]">
                               {t.seriesSummaryFormat}
                             </p>
-                            <p className="mt-0.5 font-medium text-white">
+                            <p className="mt-0.5 font-medium text-[#1c1c19]">
                               {selectedFormat.label}
                             </p>
                           </div>
-                          <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
-                            <p className="text-[10px] uppercase tracking-wider text-[#828282]">
+                          <div className="rounded-lg bg-[#1c1c19]/[0.03] px-2.5 py-1.5">
+                            <p className="text-[10px] uppercase tracking-wider text-[#6b6c66]">
                               {t.seriesPhotoModel}
                             </p>
                             <div className="mt-1 flex items-center gap-2">
@@ -680,13 +695,13 @@ export function SeriesCreateDialog({
                                 model={selectedImageModel}
                                 className="size-5 rounded-md"
                               />
-                              <span className="truncate font-medium text-white">
+                              <span className="truncate font-medium text-[#1c1c19]">
                                 {selectedImageModel.name}
                               </span>
                             </div>
                           </div>
-                          <div className="rounded-lg bg-white/[0.03] px-2.5 py-1.5">
-                            <p className="text-[10px] uppercase tracking-wider text-[#828282]">
+                          <div className="rounded-lg bg-[#1c1c19]/[0.03] px-2.5 py-1.5">
+                            <p className="text-[10px] uppercase tracking-wider text-[#6b6c66]">
                               {t.seriesVideoModel}
                             </p>
                             <div className="mt-1 flex items-center gap-2">
@@ -694,7 +709,7 @@ export function SeriesCreateDialog({
                                 model={selectedVideoModel}
                                 className="size-5 rounded-md"
                               />
-                              <span className="truncate font-medium text-white">
+                              <span className="truncate font-medium text-[#1c1c19]">
                                 {selectedVideoModel.name}
                               </span>
                             </div>
@@ -703,13 +718,13 @@ export function SeriesCreateDialog({
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge
                             variant="outline"
-                            className="border-white/10 text-[10px] text-[#b8b8b8] sm:text-[11px]"
+                            className="border-[#1c1c19]/10 text-[10px] text-[#55564f] sm:text-[11px]"
                           >
                             {t.seriesSubtitles}: {subtitles ? t.seriesEnabled : t.seriesDisabled}
                           </Badge>
                           <Badge
                             variant="outline"
-                            className="border-white/10 text-[10px] text-[#b8b8b8] sm:text-[11px]"
+                            className="border-[#1c1c19]/10 text-[10px] text-[#55564f] sm:text-[11px]"
                           >
                             {t.seriesMusic}: {music ? t.seriesEnabled : t.seriesDisabled}
                           </Badge>
@@ -720,15 +735,15 @@ export function SeriesCreateDialog({
                 </div>
               ) : null}
 
-              {error ? <p className="mt-2 text-xs text-[#fa0019] sm:text-sm">{error}</p> : null}
+              {error ? <p className="mt-2 text-xs text-[#d3182a] sm:text-sm">{error}</p> : null}
             </div>
 
             {/* Pinned Footer — always accessible without scrolling on PC & mobile */}
-            <DialogFooter className="m-0 shrink-0 flex-row items-center justify-between gap-2 rounded-b-xl border-t border-white/[0.08] bg-[#101114] px-4 py-3 sm:justify-between sm:px-5">
+            <DialogFooter className="m-0 shrink-0 flex-row items-center justify-between gap-2 rounded-b-xl border-t border-[#1c1c19]/[0.08] bg-[#ffffff] px-4 py-3 sm:justify-between sm:px-5">
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 rounded-xl border-white/10 bg-transparent px-4 text-white hover:bg-white/[0.06]"
+                className="h-9 rounded-xl border-[#1c1c19]/10 bg-transparent px-4 text-[#1c1c19] hover:bg-[#1c1c19]/[0.06]"
                 onClick={step === 1 ? () => handleOpenChange(false) : goBack}
                 disabled={loading}
               >

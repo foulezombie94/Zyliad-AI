@@ -41,7 +41,7 @@ const formats = [
 
 export default function ProductionPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-[#828282]">...</div>}>
+    <Suspense fallback={<div className="p-8 text-sm text-[#6b6c66]">...</div>}>
       <ProductionForm />
     </Suspense>
   );
@@ -184,9 +184,9 @@ function ProductionForm() {
         <StudioCanvas label={t.pipeline} meta={prompt.trim() || t.productionCanvasEmpty}>
           <div className="w-[980px]">
             <div className="mb-2 flex items-center gap-2 px-0.5">
-              <span className="text-[11px] text-[#9a9a9a]">03</span>
-              <span className="text-[12px] text-white">{t.productionHero}</span>
-              <span className="text-[11px] text-[#828282]">
+              <span className="text-[11px] text-[#6b6c66]">03</span>
+              <span className="text-[12px] text-[#1c1c19]">{t.productionHero}</span>
+              <span className="text-[11px] text-[#6b6c66]">
                 {formatLabel} · {durationSeconds}s · {qualityLabel}
                 {castNames.length > 0 ? ` · ${castNames.join(", ")}` : ""}
               </span>
@@ -199,14 +199,14 @@ function ProductionForm() {
                     type="button"
                     onClick={() => setActiveStep(index)}
                     className={cn(
-                      "flex min-h-[280px] flex-col rounded-md bg-[#17181b] p-5 text-left shadow-[0_18px_50px_rgba(0,0,0,0.28)] ring-1 ring-white/[0.08] transition-colors",
-                      activeStep === index && "ring-2 ring-[#d1fe17]",
+                      "flex min-h-[280px] flex-col rounded-md bg-[#ffffff] p-5 text-left shadow-[0_12px_32px_rgba(28,28,25,0.08)] ring-1 ring-[#1c1c19]/[0.08] transition-colors",
+                      activeStep === index && "ring-2 ring-[#1c1c19]",
                     )}
                   >
-                    <span className="font-mono text-[11px] text-[#828282]">{num}</span>
-                    <h3 className="mt-3 text-lg font-medium text-white">{title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-[#9a9a9a]">{text}</p>
-                    <div className="mt-auto rounded-md bg-[#101114] px-3 py-2 text-xs text-[#828282]">
+                    <span className="font-mono text-[11px] text-[#6b6c66]">{num}</span>
+                    <h3 className="mt-3 text-lg font-medium text-[#1c1c19]">{title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-[#6b6c66]">{text}</p>
+                    <div className="mt-auto rounded-md bg-[#ffffff] px-3 py-2 text-xs text-[#6b6c66]">
                       {index === 0 && (prompt.trim() || t.storyCanvasEmpty)}
                       {index === 1 && t.productionStepShots}
                       {index === 2 && t.productionStepExport}
@@ -214,7 +214,7 @@ function ProductionForm() {
                   </button>
                   {index < steps.length - 1 ? (
                     <div className="flex items-center">
-                      <span className="h-px w-8 bg-white/15" />
+                      <span className="h-px w-8 bg-[#1c1c19]/15" />
                     </div>
                   ) : null}
                 </div>
@@ -225,9 +225,9 @@ function ProductionForm() {
       }
       inspector={
         <form onSubmit={onSubmit}>
-          <Card className="rounded-2xl bg-[#141618] ring-white/[0.08]">
+          <Card className="rounded-2xl bg-[#f8f9f4] ring-[#1c1c19]/[0.08]">
             <CardHeader>
-              <CardTitle className="text-white">{t.productionSettings}</CardTitle>
+              <CardTitle className="text-[#1c1c19]">{t.productionSettings}</CardTitle>
               <CardDescription>{t.productionBody}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -241,9 +241,9 @@ function ProductionForm() {
                 />
               ) : null}
               {referencePhoto ? (
-                <div className="overflow-hidden rounded-xl bg-[#101114] ring-1 ring-white/[0.08]">
+                <div className="overflow-hidden rounded-xl bg-[#ffffff] ring-1 ring-[#1c1c19]/[0.08]">
                   <img src={referencePhoto} alt="" className="max-h-36 w-full object-contain" />
-                  <p className="border-t border-white/[0.06] px-3 py-2 text-[11px] text-[#9a9a9a]">
+                  <p className="border-t border-[#1c1c19]/[0.06] px-3 py-2 text-[11px] text-[#6b6c66]">
                     {locale === "en" ? "Reference photo" : "Photo de référence"}
                   </p>
                 </div>
@@ -251,16 +251,16 @@ function ProductionForm() {
               {fromFullVideo ? (
                 <div className="flex flex-wrap gap-1.5">
                   {imageModel ? (
-                    <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] text-white">
+                    <span className="rounded-full bg-[#1c1c19]/[0.07] px-2 py-0.5 text-[11px] text-[#1c1c19]">
                       {imageModel}
                     </span>
                   ) : null}
                   {videoModel ? (
-                    <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] text-white">
+                    <span className="rounded-full bg-[#1c1c19]/[0.07] px-2 py-0.5 text-[11px] text-[#1c1c19]">
                       {videoModel}
                     </span>
                   ) : null}
-                  <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] text-white">
+                  <span className="rounded-full bg-[#1c1c19]/[0.07] px-2 py-0.5 text-[11px] text-[#1c1c19]">
                     {musicEnabled
                       ? locale === "en"
                         ? "Music on"
@@ -270,19 +270,19 @@ function ProductionForm() {
                         : "Musique coupée"}
                   </span>
                   {customMusic ? (
-                    <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] text-white">
+                    <span className="rounded-full bg-[#1c1c19]/[0.07] px-2 py-0.5 text-[11px] text-[#1c1c19]">
                       {customMusic.name}
                     </span>
                   ) : null}
                 </div>
               ) : null}
               {castNames.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#101114] px-3 py-2 ring-1 ring-[#d1fe17]/25">
-                  <span className="text-[11px] font-medium text-[#d1fe17]">Casting:</span>
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#ffffff] px-3 py-2 ring-1 ring-[#1c1c19]/14">
+                  <span className="text-[11px] font-medium text-[#55750a]">Casting:</span>
                   {castNames.map((name) => (
                     <span
                       key={name}
-                      className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] text-white"
+                      className="rounded-full bg-[#1c1c19]/[0.07] px-2 py-0.5 text-[11px] text-[#1c1c19]"
                     >
                       {name}
                     </span>
@@ -300,7 +300,7 @@ function ProductionForm() {
                   required
                   minLength={12}
                 />
-                <p className="text-xs text-[#828282]">{t.videoPromptHint}</p>
+                <p className="text-xs text-[#6b6c66]">{t.videoPromptHint}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -328,32 +328,32 @@ function ProductionForm() {
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>{t.duration}</Label>
-                  <div className="flex h-10 items-center rounded-lg border border-white/10 px-3 text-sm text-white">
+                  <div className="flex h-10 items-center rounded-lg border border-[#1c1c19]/10 px-3 text-sm text-[#1c1c19]">
                     {durationSeconds}s
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>{t.quality}</Label>
-                  <div className="flex h-10 items-center rounded-lg border border-white/10 px-3 text-sm text-white">
+                  <div className="flex h-10 items-center rounded-lg border border-[#1c1c19]/10 px-3 text-sm text-[#1c1c19]">
                     {qualityLabel}
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>{t.pipeline}</Label>
-                  <div className="flex h-10 items-center rounded-lg border border-white/10 px-3 text-sm text-white">
+                  <div className="flex h-10 items-center rounded-lg border border-[#1c1c19]/10 px-3 text-sm text-[#1c1c19]">
                     {t.productionFullPipeline}
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#101114] p-3 ring-1 ring-white/[0.06]">
-                <p className="text-sm text-white">{steps[activeStep][1]}</p>
-                <p className="mt-1 text-sm leading-6 text-[#9a9a9a]">{steps[activeStep][2]}</p>
+              <div className="rounded-xl bg-[#ffffff] p-3 ring-1 ring-[#1c1c19]/[0.06]">
+                <p className="text-sm text-[#1c1c19]">{steps[activeStep][1]}</p>
+                <p className="mt-1 text-sm leading-6 text-[#6b6c66]">{steps[activeStep][2]}</p>
               </div>
 
-              {error ? <p className="text-sm text-[#fa0019]">{error}</p> : null}
+              {error ? <p className="text-sm text-[#d3182a]">{error}</p> : null}
             </CardContent>
-            <CardFooter className="border-white/[0.06] bg-transparent">
+            <CardFooter className="border-[#1c1c19]/[0.06] bg-transparent">
               <Button
                 type="submit"
                 variant="brand"

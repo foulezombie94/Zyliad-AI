@@ -64,7 +64,7 @@ export function StudioSettings({
     >
       <DialogContent
         overlayClassName="bg-black/70 supports-backdrop-filter:backdrop-blur-md"
-        className="flex max-h-[calc(100vh-1.5rem)] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-2xl border-0 bg-[#161616] p-0 text-white shadow-[0_24px_80px_rgba(0,0,0,0.55)] ring-1 ring-white/10 supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-w-[920px]"
+        className="flex max-h-[calc(100vh-1.5rem)] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-2xl border-0 bg-[#ffffff] p-0 text-[#1c1c19] shadow-[0_24px_80px_rgba(28,28,25,0.18)] ring-1 ring-[#1c1c19]/10 supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-w-[920px]"
       >
         <DialogTitle className="sr-only">{t.settings}</DialogTitle>
         <DialogDescription className="sr-only">
@@ -72,9 +72,9 @@ export function StudioSettings({
         </DialogDescription>
 
         <div className="flex h-[min(640px,82vh)] min-h-0 flex-1 flex-col overflow-hidden supports-[height:100dvh]:h-[min(640px,82dvh)] md:flex-row">
-          <aside className="shrink-0 border-b border-white/[0.06] bg-[#191919] md:w-[210px] md:border-r md:border-b-0">
+          <aside className="shrink-0 border-b border-[#1c1c19]/[0.06] bg-[#ffffff] md:w-[210px] md:border-r md:border-b-0">
             <div className="px-4 pt-4 pb-2.5 md:pb-3">
-              <p className="text-[11px] font-medium tracking-[0.16em] text-[#6f6f6f] uppercase">
+              <p className="text-[11px] font-medium tracking-[0.16em] text-[#6b6c66] uppercase">
                 {t.settings}
               </p>
             </div>
@@ -89,8 +89,8 @@ export function StudioSettings({
                     className={cn(
                       "flex h-9 shrink-0 items-center gap-2 rounded-md px-2.5 text-left text-[13px] transition-colors md:px-2 md:text-[14px]",
                       active
-                        ? "bg-white/[0.08] font-medium text-white"
-                        : "text-[#d4d4d4] hover:bg-white/[0.055]",
+                        ? "bg-[#1c1c19]/[0.08] font-medium text-[#1c1c19]"
+                        : "text-[#3f403b] hover:bg-[#1c1c19]/[0.055]",
                     )}
                   >
                     <StudioGlyph icon={item.icon} tone={item.tone} active={active} size="sm" />

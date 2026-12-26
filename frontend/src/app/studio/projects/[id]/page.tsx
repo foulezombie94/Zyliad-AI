@@ -15,7 +15,7 @@ export default function ProjectPage() {
   const { t } = useLanguage();
   return (
     <Suspense
-      fallback={<div className="p-8 text-sm text-[#828282]">{t.loadingProject}</div>}
+      fallback={<div className="p-8 text-sm text-[#6b6c66]">{t.loadingProject}</div>}
     >
       <ProjectView />
     </Suspense>
@@ -181,37 +181,37 @@ function ProjectView() {
 
   return (
     <div className="grid min-h-full lg:grid-cols-[320px_1fr]">
-      <aside className="border-r border-white/[0.06] bg-[#131416] p-4">
-        <div className="text-[11px] uppercase tracking-wider text-[#828282]">
+      <aside className="border-r border-[#1c1c19]/[0.06] bg-[#f8f9f4] p-4">
+        <div className="text-[11px] uppercase tracking-wider text-[#6b6c66]">
           {t.generationPanel}
         </div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white">
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#1c1c19]">
           {generation?.story?.title ?? project?.title ?? t.film}
         </h1>
-        <p className="mt-2 text-sm leading-6 text-[#828282]">
+        <p className="mt-2 text-sm leading-6 text-[#6b6c66]">
           {generation?.story?.logline ?? (project?.prompt ? visiblePrompt(project.prompt) : undefined)}
         </p>
 
-        <div className="mt-4 rounded-2xl border border-white/[0.06] bg-[#1c1e21] p-3">
-          <div className="flex justify-between font-mono text-xs text-[#828282]">
+        <div className="mt-4 rounded-2xl border border-[#1c1c19]/[0.06] bg-[#f8f9f4] p-3">
+          <div className="flex justify-between font-mono text-xs text-[#6b6c66]">
             <span>{progress?.message ?? generation?.current_step ?? generation?.status}</span>
             <span>{percent}%</span>
           </div>
-          <Progress value={percent} className="mt-2 h-1.5 bg-white/10" />
-          <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-[#d1fe17]">
+          <Progress value={percent} className="mt-2 h-1.5 bg-[#1c1c19]/10" />
+          <p className="mt-2 font-mono text-[11px] uppercase tracking-wider text-[#55750a]">
             {generation?.status}
           </p>
         </div>
 
-        {error && <p className="mt-3 text-sm text-[#fa0019]">{error}</p>}
+        {error && <p className="mt-3 text-sm text-[#d3182a]">{error}</p>}
         {generation?.error_message && (
-          <p className="mt-3 text-sm text-[#fa0019]">{generation.error_message}</p>
+          <p className="mt-3 text-sm text-[#d3182a]">{generation.error_message}</p>
         )}
 
         {generation?.story && (
-          <div className="mt-3 rounded-2xl border border-white/[0.06] bg-[#1c1e21] p-3">
-            <div className="text-[11px] uppercase tracking-wider text-[#828282]">{t.storyPanel}</div>
-            <p className="mt-2 text-sm leading-6 text-[#828282]">
+          <div className="mt-3 rounded-2xl border border-[#1c1c19]/[0.06] bg-[#f8f9f4] p-3">
+            <div className="text-[11px] uppercase tracking-wider text-[#6b6c66]">{t.storyPanel}</div>
+            <p className="mt-2 text-sm leading-6 text-[#6b6c66]">
               {generation.story.beginning} {generation.story.conflict}{" "}
               {generation.story.climax} {generation.story.resolution}
             </p>
@@ -233,7 +233,7 @@ function ProjectView() {
       </aside>
 
       <section className="hf-dot-grid p-4 md:p-6">
-        <div className="flex min-h-[420px] items-center justify-center rounded-[20px] border border-white/[0.06] bg-[#1c1e21] p-4">
+        <div className="flex min-h-[420px] items-center justify-center rounded-[20px] border border-[#1c1c19]/[0.06] bg-[#f8f9f4] p-4">
           {videoReady && videoSrc ? (
             <video
               className={
@@ -247,10 +247,10 @@ function ProjectView() {
             />
           ) : (
             <div className="text-center">
-              <div className="text-xs uppercase tracking-[0.25em] text-[#d1fe17]">
+              <div className="text-xs uppercase tracking-[0.25em] text-[#55750a]">
                 {generation?.status ?? "queued"}
               </div>
-              <p className="mt-3 text-2xl font-semibold text-white">
+              <p className="mt-3 text-2xl font-semibold text-[#1c1c19]">
                 {progress?.message ?? t.preparingFilm}
               </p>
             </div>
@@ -261,25 +261,25 @@ function ProjectView() {
           {shots.map((shot) => (
             <Card
               key={shot.id}
-              className="rounded-2xl border-0 bg-[#1c1e21] py-4 ring-white/[0.06]"
+              className="rounded-2xl border-0 bg-[#f8f9f4] py-4 ring-[#1c1c19]/[0.06]"
             >
               <CardContent className="px-4">
-                <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-[#828282]">
+                <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-[#6b6c66]">
                   <span>
                     {t.shot} {shot.index}
                   </span>
                   <span>{shot.duration_seconds}s</span>
                 </div>
-                <p className="mt-2 text-sm leading-6 text-white">{shot.action}</p>
+                <p className="mt-2 text-sm leading-6 text-[#1c1c19]">{shot.action}</p>
                 {shot.dialogue && (
-                  <p className="mt-2 text-xs text-[#e1fe68]">« {shot.dialogue} »</p>
+                  <p className="mt-2 text-xs text-[#55750a]">« {shot.dialogue} »</p>
                 )}
-                <p className="mt-2 text-[11px] text-[#828282]">
+                <p className="mt-2 text-[11px] text-[#6b6c66]">
                   {shot.camera} · {shot.audio_mode === "lipsync" ? t.lipSync : t.voiceOver}
                 </p>
                 <Button
                   variant="link"
-                  className="mt-2 h-auto px-0 text-[#d1fe17]"
+                  className="mt-2 h-auto px-0 text-[#55750a]"
                   disabled={busyShot === shot.id}
                   onClick={() => regenerate(shot.id)}
                 >

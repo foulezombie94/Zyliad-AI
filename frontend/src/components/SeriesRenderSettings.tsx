@@ -38,7 +38,7 @@ export function QualityDots({ value, inverted = false }: { value: number; invert
                 : "bg-[#d1fe17]"
               : inverted
                 ? "bg-black/20"
-                : "bg-white/15",
+                : "bg-[#1c1c19]/15",
           )}
         />
       ))}
@@ -67,11 +67,11 @@ export function SeriesModelCard({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "group relative flex items-start rounded-xl bg-[#101114] text-left ring-1 transition-all",
+        "group relative flex items-start rounded-xl bg-[#ffffff] text-left ring-1 hf-motion",
         compact ? "gap-2 p-2 sm:gap-2.5 sm:p-2.5" : "gap-3 p-3",
         selected
-          ? "bg-[#191d13] ring-[#d1fe17]"
-          : "ring-white/[0.08] hover:bg-[#15181b] hover:ring-white/20",
+          ? "bg-[#ebece7] ring-[#1c1c19]"
+          : "ring-[#1c1c19]/[0.08] hover:bg-[#f0f1ec] hover:ring-[#1c1c19]/20",
       )}
     >
       <PipelineModelMark
@@ -79,14 +79,14 @@ export function SeriesModelCard({
         className={cn(
           "mt-0.5 rounded-lg ring-1",
           compact ? "size-7 sm:size-8" : "size-9",
-          selected ? "ring-[#d1fe17]/40" : "ring-white/[0.08]",
+          selected ? "ring-[#1c1c19]/24" : "ring-[#1c1c19]/[0.08]",
         )}
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-1.5">
           <span
             className={cn(
-              "truncate font-medium text-white",
+              "truncate font-medium text-[#1c1c19]",
               compact ? "text-xs sm:text-[13px]" : "text-sm",
             )}
           >
@@ -97,8 +97,8 @@ export function SeriesModelCard({
               "inline-flex shrink-0 items-center justify-center rounded-full ring-1 transition-colors",
               compact ? "size-3.5" : "size-4",
               selected
-                ? "bg-[#d1fe17] text-black ring-[#d1fe17]"
-                : "bg-transparent text-transparent ring-white/20",
+                ? "bg-[#d1fe17] text-black ring-[#1c1c19]"
+                : "bg-transparent text-transparent ring-[#1c1c19]/20",
             )}
           >
             <Check size={compact ? 9 : 10} strokeWidth={3} />
@@ -106,7 +106,7 @@ export function SeriesModelCard({
         </div>
         <p
           className={cn(
-            "text-[#828282]",
+            "text-[#6b6c66]",
             compact ? "mt-0.5 line-clamp-1 text-[10px] sm:text-[11px]" : "mt-0.5 line-clamp-2 text-xs",
           )}
         >
@@ -116,7 +116,7 @@ export function SeriesModelCard({
           <QualityDots value={model.quality} />
           <Badge
             variant="outline"
-            className="border-white/10 bg-white/[0.03] px-1.5 py-0 text-[10px] font-medium text-[#b8b8b8]"
+            className="border-[#1c1c19]/10 bg-[#1c1c19]/[0.03] px-1.5 py-0 text-[10px] font-medium text-[#55564f]"
           >
             {model.cost} {creditsUnit}
           </Badge>
@@ -145,17 +145,17 @@ export function SeriesRenderSettings({
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#d1fe17]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.06] text-[#55750a]">
                 <ImageIcon size={15} />
               </span>
               <div>
-                <h3 className="text-sm font-medium text-white">{t.seriesPhotoModel}</h3>
-                <p className="text-xs text-[#828282]">{t.seriesPhotoModelHint}</p>
+                <h3 className="text-sm font-medium text-[#1c1c19]">{t.seriesPhotoModel}</h3>
+                <p className="text-xs text-[#6b6c66]">{t.seriesPhotoModelHint}</p>
               </div>
             </div>
             <Badge
               variant="outline"
-              className="border-[#d1fe17]/40 bg-[#d1fe17]/10 text-[11px] text-[#d1fe17]"
+              className="border-[#1c1c19]/25 bg-[#eaf3c4] text-[11px] text-[#55750a]"
             >
               {selectedImage.name}
             </Badge>
@@ -174,22 +174,22 @@ export function SeriesRenderSettings({
           </div>
         </div>
 
-        <div className="h-px bg-white/[0.06]" />
+        <div className="h-px bg-[#1c1c19]/[0.06]" />
 
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-[#d1fe17]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.06] text-[#55750a]">
                 <Film size={15} />
               </span>
               <div>
-                <h3 className="text-sm font-medium text-white">{t.seriesVideoModel}</h3>
-                <p className="text-xs text-[#828282]">{t.seriesVideoModelHint}</p>
+                <h3 className="text-sm font-medium text-[#1c1c19]">{t.seriesVideoModel}</h3>
+                <p className="text-xs text-[#6b6c66]">{t.seriesVideoModelHint}</p>
               </div>
             </div>
             <Badge
               variant="outline"
-              className="border-[#d1fe17]/40 bg-[#d1fe17]/10 text-[11px] text-[#d1fe17]"
+              className="border-[#1c1c19]/25 bg-[#eaf3c4] text-[11px] text-[#55750a]"
             >
               {selectedVideo.name}
             </Badge>
@@ -208,22 +208,22 @@ export function SeriesRenderSettings({
           </div>
         </div>
 
-        <div className="h-px bg-white/[0.06]" />
+        <div className="h-px bg-[#1c1c19]/[0.06]" />
 
         <div className="grid gap-3">
           <div>
-            <h3 className="text-sm font-medium text-white">{t.seriesOptionsTitle}</h3>
-            <p className="mt-0.5 text-xs text-[#828282]">{t.seriesOptionsLead}</p>
+            <h3 className="text-sm font-medium text-[#1c1c19]">{t.seriesOptionsTitle}</h3>
+            <p className="mt-0.5 text-xs text-[#6b6c66]">{t.seriesOptionsLead}</p>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-[#101114] px-3.5 py-3 ring-1 ring-white/[0.08]">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-[#ffffff] px-3.5 py-3 ring-1 ring-[#1c1c19]/[0.08]">
               <div className="flex items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-[#d1fe17]">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#55750a]">
                   <Captions size={16} />
                 </span>
                 <div>
-                  <p className="text-sm font-medium text-white">{t.seriesSubtitles}</p>
-                  <p className="mt-0.5 text-xs text-[#828282]">{t.seriesSubtitlesHint}</p>
+                  <p className="text-sm font-medium text-[#1c1c19]">{t.seriesSubtitles}</p>
+                  <p className="mt-0.5 text-xs text-[#6b6c66]">{t.seriesSubtitlesHint}</p>
                 </div>
               </div>
               <Switch
@@ -232,14 +232,14 @@ export function SeriesRenderSettings({
                 aria-label={t.seriesSubtitles}
               />
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-[#101114] px-3.5 py-3 ring-1 ring-white/[0.08]">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-[#ffffff] px-3.5 py-3 ring-1 ring-[#1c1c19]/[0.08]">
               <div className="flex items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-[#d1fe17]">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#55750a]">
                   <Music size={16} />
                 </span>
                 <div>
-                  <p className="text-sm font-medium text-white">{t.seriesMusic}</p>
-                  <p className="mt-0.5 text-xs text-[#828282]">{t.seriesMusicHint}</p>
+                  <p className="text-sm font-medium text-[#1c1c19]">{t.seriesMusic}</p>
+                  <p className="mt-0.5 text-xs text-[#6b6c66]">{t.seriesMusicHint}</p>
                 </div>
               </div>
               <Switch
@@ -266,7 +266,7 @@ export function SeriesRenderSettings({
             <SelectTrigger
               id="series-image-model"
               aria-label={t.seriesImageModel}
-              className="h-10 w-full rounded-xl bg-[#101114] ring-white/[0.08]"
+              className="h-10 w-full rounded-xl bg-[#ffffff] ring-[#1c1c19]/[0.08]"
             >
               <SelectValue />
             </SelectTrigger>
@@ -293,7 +293,7 @@ export function SeriesRenderSettings({
             <SelectTrigger
               id="series-video-model"
               aria-label={t.seriesVideoModel}
-              className="h-10 w-full rounded-xl bg-[#101114] ring-white/[0.08]"
+              className="h-10 w-full rounded-xl bg-[#ffffff] ring-[#1c1c19]/[0.08]"
             >
               <SelectValue />
             </SelectTrigger>
@@ -313,12 +313,12 @@ export function SeriesRenderSettings({
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-[#101114] px-3 py-2.5 ring-1 ring-white/[0.06]">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-[#ffffff] px-3 py-2.5 ring-1 ring-[#1c1c19]/[0.06]">
           <div className="flex items-center gap-2.5">
-            <Captions size={15} className="shrink-0 text-[#d1fe17]" />
+            <Captions size={15} className="shrink-0 text-[#55750a]" />
             <div>
-              <p className="text-xs font-medium text-white">{t.seriesSubtitles}</p>
-              <p className="text-[11px] text-[#828282]">{t.seriesSubtitlesHint}</p>
+              <p className="text-xs font-medium text-[#1c1c19]">{t.seriesSubtitles}</p>
+              <p className="text-[11px] text-[#6b6c66]">{t.seriesSubtitlesHint}</p>
             </div>
           </div>
           <Switch
@@ -327,12 +327,12 @@ export function SeriesRenderSettings({
             aria-label={t.seriesSubtitles}
           />
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-[#101114] px-3 py-2.5 ring-1 ring-white/[0.06]">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-[#ffffff] px-3 py-2.5 ring-1 ring-[#1c1c19]/[0.06]">
           <div className="flex items-center gap-2.5">
-            <Music size={15} className="shrink-0 text-[#d1fe17]" />
+            <Music size={15} className="shrink-0 text-[#55750a]" />
             <div>
-              <p className="text-xs font-medium text-white">{t.seriesMusic}</p>
-              <p className="text-[11px] text-[#828282]">{t.seriesMusicHint}</p>
+              <p className="text-xs font-medium text-[#1c1c19]">{t.seriesMusic}</p>
+              <p className="text-[11px] text-[#6b6c66]">{t.seriesMusicHint}</p>
             </div>
           </div>
           <Switch

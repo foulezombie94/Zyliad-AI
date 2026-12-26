@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils";
 
 function CastingHeaderEmblem() {
   return (
-    <span className="relative grid size-16 place-items-center rounded-2xl bg-[linear-gradient(160deg,#1d2126_0%,#111316_100%)] shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.1)] ring-1 ring-white/[0.1]">
+    <span className="relative grid size-16 place-items-center rounded-2xl bg-[linear-gradient(160deg,#1d2126_0%,#111316_100%)] shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.1)] ring-1 ring-[#1c1c19]/[0.1]">
       <svg viewBox="0 0 40 40" fill="none" className="size-9" aria-hidden="true">
         {/* Left faded card */}
         <rect
@@ -278,7 +278,7 @@ export default function CharactersPage() {
 
   const inspectorBody = selected ? (
     <>
-      <div className="relative aspect-[16/10] max-h-[240px] w-full overflow-hidden bg-[#0e1012] xl:aspect-[4/3] xl:max-h-[270px]">
+      <div className="relative aspect-[16/10] max-h-[240px] w-full overflow-hidden bg-[#f3f4ef] xl:aspect-[4/3] xl:max-h-[270px]">
         <CharacterPortrait
           assetId={selected.reference_asset_id}
           name={selected.name}
@@ -298,7 +298,7 @@ export default function CharactersPage() {
 
       <form onSubmit={saveSheet} className="space-y-3.5 p-4">
         <div className="grid grid-cols-2 gap-2">
-          <div className="flex min-w-0 items-center gap-2 rounded-xl bg-[#101114] px-2.5 py-2 ring-1 ring-white/[0.06]">
+          <div className="flex min-w-0 items-center gap-2 rounded-xl bg-[#ffffff] px-2.5 py-2 ring-1 ring-[#1c1c19]/[0.06]">
             <div className="relative size-6 shrink-0 overflow-hidden rounded-md">
               <Image
                 src={
@@ -313,18 +313,18 @@ export default function CharactersPage() {
                 sizes="48px"
               />
             </div>
-            <span className="truncate text-xs text-white">
+            <span className="truncate text-xs text-[#1c1c19]">
               {themeById(selected.appearance.theme).name}
             </span>
           </div>
 
-          <div className="flex min-w-0 items-center gap-2 rounded-xl bg-[#101114] px-2.5 py-2 ring-1 ring-white/[0.06]">
+          <div className="flex min-w-0 items-center gap-2 rounded-xl bg-[#ffffff] px-2.5 py-2 ring-1 ring-[#1c1c19]/[0.06]">
             {isSelectedUpload ? (
               <>
-                <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white/[0.08] text-[#d1fe17]">
+                <span className="grid size-6 shrink-0 place-items-center rounded-md bg-[#1c1c19]/[0.08] text-[#55750a]">
                   <ImagePlus size={13} />
                 </span>
-                <span className="truncate text-xs text-white">
+                <span className="truncate text-xs text-[#1c1c19]">
                   {fr ? "Photo importée" : "Uploaded photo"}
                 </span>
               </>
@@ -337,7 +337,7 @@ export default function CharactersPage() {
                   )}
                   className="size-6 shrink-0 rounded-md"
                 />
-                <span className="truncate text-xs text-white">
+                <span className="truncate text-xs text-[#1c1c19]">
                   {
                     pipelineModel(
                       "image",
@@ -351,7 +351,7 @@ export default function CharactersPage() {
         </div>
 
         <div className="grid gap-1.5">
-          <Label htmlFor="sheet-name" className="text-xs text-[#a8abb0]">
+          <Label htmlFor="sheet-name" className="text-xs text-[#6b6c66]">
             {t.characterName}
           </Label>
           <Input
@@ -360,12 +360,12 @@ export default function CharactersPage() {
             onChange={(event) => setName(event.target.value)}
             required
             minLength={2}
-            className="h-9 rounded-xl border-white/[0.08] bg-[#101114] text-[16px] text-white sm:text-sm"
+            className="h-9 rounded-xl border-[#1c1c19]/[0.08] bg-[#ffffff] text-[16px] text-[#1c1c19] sm:text-sm"
           />
         </div>
 
         <div className="grid gap-1.5">
-          <Label htmlFor="sheet-look" className="text-xs text-[#a8abb0]">
+          <Label htmlFor="sheet-look" className="text-xs text-[#6b6c66]">
             {t.charactersDescription}
           </Label>
           <Textarea
@@ -374,7 +374,7 @@ export default function CharactersPage() {
             onChange={(event) => setAppearance(event.target.value)}
             required
             minLength={2}
-            className="min-h-24 rounded-xl border-white/[0.08] bg-[#101114] text-[16px] text-white sm:text-sm"
+            className="min-h-24 rounded-xl border-[#1c1c19]/[0.08] bg-[#ffffff] text-[16px] text-[#1c1c19] sm:text-sm"
           />
         </div>
 
@@ -404,7 +404,7 @@ export default function CharactersPage() {
             <Button
               type="button"
               variant="secondary"
-              className="h-9 rounded-xl bg-white/[0.06] px-2.5 text-xs text-white ring-1 ring-white/[0.07] hover:bg-white/[0.1]"
+              className="h-9 rounded-xl bg-[#1c1c19]/[0.06] px-2.5 text-xs text-[#1c1c19] ring-1 ring-[#1c1c19]/[0.07] hover:bg-[#1c1c19]/[0.1]"
               disabled={regenerating || deleting}
               onClick={() => void regenerate()}
             >
@@ -436,7 +436,7 @@ export default function CharactersPage() {
               <Button
                 type="button"
                 variant="secondary"
-                className="h-9 rounded-xl bg-white/[0.04] text-xs text-[#c7c9ce] ring-1 ring-white/[0.06] hover:bg-rose-500/15 hover:text-rose-300 hover:ring-rose-500/30"
+                className="h-9 rounded-xl bg-[#1c1c19]/[0.04] text-xs text-[#3f403b] ring-1 ring-[#1c1c19]/[0.06] hover:bg-rose-500/15 hover:text-rose-300 hover:ring-rose-500/30"
                 disabled={deleting}
                 onClick={() => setConfirmDelete(true)}
               >
@@ -456,19 +456,19 @@ export default function CharactersPage() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[26px]">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#1c1c19] sm:text-[26px]">
               {t.charactersHero}
             </h1>
             {!initializing ? (
               <Badge
                 variant="outline"
-                className="rounded-full border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[#a8abb0]"
+                className="rounded-full border-[#1c1c19]/10 bg-[#1c1c19]/[0.04] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[#6b6c66]"
               >
                 {characters.length}
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 max-w-2xl text-sm text-[#828282]">
+          <p className="mt-1 max-w-2xl text-sm text-[#6b6c66]">
             {fr
               ? "Créez ou importez votre casting pour garder une identité constante sur chaque scène."
               : "Create or import your cast to keep a consistent identity across every scene."}
@@ -478,7 +478,7 @@ export default function CharactersPage() {
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:items-center">
           <Button
             variant="secondary"
-            className="h-10 w-full justify-center whitespace-nowrap rounded-xl bg-white/[0.06] px-3 text-xs font-medium text-white ring-1 ring-white/[0.08] hover:bg-white/[0.1] sm:h-9 sm:w-auto sm:px-3.5 sm:text-sm"
+            className="h-10 w-full justify-center whitespace-nowrap rounded-xl bg-[#1c1c19]/[0.06] px-3 text-xs font-medium text-[#1c1c19] ring-1 ring-[#1c1c19]/[0.08] hover:bg-[#1c1c19]/[0.1] sm:h-9 sm:w-auto sm:px-3.5 sm:text-sm"
             onClick={() => openDialog("simple")}
           >
             <ImagePlus size={15} className="shrink-0" />
@@ -504,7 +504,7 @@ export default function CharactersPage() {
           <button
             type="button"
             onClick={() => setError(null)}
-            className="shrink-0 rounded-md p-1 text-rose-300/80 hover:bg-white/10 hover:text-white"
+            className="shrink-0 rounded-md p-1 text-rose-600/80 hover:bg-[#1c1c19]/10 hover:text-[#1c1c19]"
             aria-label={fr ? "Fermer" : "Close"}
           >
             <X size={14} />
@@ -519,35 +519,35 @@ export default function CharactersPage() {
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="overflow-hidden rounded-2xl bg-[#141618] ring-1 ring-white/[0.06]"
+                className="overflow-hidden rounded-2xl bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.06]"
               >
-                <Skeleton className="aspect-[3/4] w-full rounded-none bg-white/[0.05]" />
+                <Skeleton className="aspect-[3/4] w-full rounded-none bg-[#1c1c19]/[0.05]" />
                 <div className="space-y-2 p-3">
-                  <Skeleton className="h-4 w-24 bg-white/[0.06]" />
-                  <Skeleton className="h-3 w-full bg-white/[0.04]" />
+                  <Skeleton className="h-4 w-24 bg-[#1c1c19]/[0.06]" />
+                  <Skeleton className="h-3 w-full bg-[#1c1c19]/[0.04]" />
                 </div>
               </div>
             ))}
           </div>
-          <div className="hidden rounded-2xl bg-[#141618] p-4 ring-1 ring-white/[0.06] xl:block">
-            <Skeleton className="aspect-[3/4] w-full rounded-xl bg-white/[0.05]" />
-            <Skeleton className="mt-4 h-9 w-full rounded-lg bg-white/[0.05]" />
-            <Skeleton className="mt-3 h-20 w-full rounded-lg bg-white/[0.04]" />
+          <div className="hidden rounded-2xl bg-[#f8f9f4] p-4 ring-1 ring-[#1c1c19]/[0.06] xl:block">
+            <Skeleton className="aspect-[3/4] w-full rounded-xl bg-[#1c1c19]/[0.05]" />
+            <Skeleton className="mt-4 h-9 w-full rounded-lg bg-[#1c1c19]/[0.05]" />
+            <Skeleton className="mt-3 h-20 w-full rounded-lg bg-[#1c1c19]/[0.04]" />
           </div>
         </div>
       ) : characters.length === 0 ? (
         /* CLEAN FULL-WIDTH EMPTY STATE */
-        <div className="relative overflow-hidden rounded-3xl bg-[#131518] px-5 py-12 ring-1 ring-white/[0.07] sm:px-10 sm:py-16">
+        <div className="relative overflow-hidden rounded-3xl bg-[#f8f9f4] px-5 py-12 ring-1 ring-[#1c1c19]/[0.07] sm:px-10 sm:py-16">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[32rem] -translate-x-1/2 rounded-full bg-[#d1fe17]/[0.07] blur-3xl"
+            className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[32rem] -translate-x-1/2 rounded-full bg-[#f4f9dd] blur-3xl"
           />
           <div className="relative mx-auto flex max-w-md flex-col items-center text-center">
             <CastingHeaderEmblem />
-            <h2 className="mt-5 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+            <h2 className="mt-5 text-xl font-semibold tracking-tight text-[#1c1c19] sm:text-2xl">
               {fr ? "Votre casting est vide" : "Your cast is empty"}
             </h2>
-            <p className="mt-2 text-sm leading-6 text-[#8e9094]">
+            <p className="mt-2 text-sm leading-6 text-[#6b6c66]">
               {fr
                 ? "Ajoutez vos personnages pour les réutiliser dans vos histoires, vos séries et vos productions."
                 : "Add your characters to reuse them across your stories, series, and productions."}
@@ -563,20 +563,20 @@ export default function CharactersPage() {
               <div className="relative w-full sm:w-56 sm:shrink-0">
                 <Search
                   size={15}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#73767b]"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#86877f]"
                 />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={fr ? "Rechercher un personnage..." : "Search characters..."}
-                  className="h-9 rounded-xl border-white/[0.08] bg-[#141618] pl-9 pr-8 text-[15px] text-white placeholder:text-[#73767b] sm:text-sm"
+                  className="h-9 rounded-xl border-[#1c1c19]/[0.08] bg-[#f8f9f4] pl-9 pr-8 text-[15px] text-[#1c1c19] placeholder:text-[#86877f] sm:text-sm"
                 />
                 {search ? (
                   <button
                     type="button"
                     onClick={() => setSearch("")}
                     aria-label={fr ? "Effacer" : "Clear"}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#73767b] hover:text-white"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#86877f] hover:text-[#1c1c19]"
                   >
                     <X size={13} />
                   </button>
@@ -591,8 +591,8 @@ export default function CharactersPage() {
                     className={cn(
                       "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors",
                       themeFilter === "all"
-                        ? "bg-[#d1fe17] text-[#141618]"
-                        : "bg-[#141618] text-[#9a9ca1] ring-1 ring-white/[0.07] hover:text-white",
+                        ? "bg-[#d1fe17] text-[#1c1c19]"
+                        : "bg-[#f8f9f4] text-[#6b6c66] ring-1 ring-[#1c1c19]/[0.07] hover:text-[#1c1c19]",
                     )}
                   >
                     {fr ? "Tous" : "All"}
@@ -605,8 +605,8 @@ export default function CharactersPage() {
                       className={cn(
                         "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors",
                         themeFilter === id
-                          ? "bg-[#d1fe17] text-[#141618]"
-                          : "bg-[#141618] text-[#9a9ca1] ring-1 ring-white/[0.07] hover:text-white",
+                          ? "bg-[#d1fe17] text-[#1c1c19]"
+                          : "bg-[#f8f9f4] text-[#6b6c66] ring-1 ring-[#1c1c19]/[0.07] hover:text-[#1c1c19]",
                       )}
                     >
                       {themeById(id).name}
@@ -617,11 +617,11 @@ export default function CharactersPage() {
             </div>
 
             {filtered.length === 0 ? (
-              <div className="rounded-2xl bg-[#141618] px-6 py-12 text-center ring-1 ring-white/[0.06]">
-                <p className="text-sm font-medium text-white">
+              <div className="rounded-2xl bg-[#f8f9f4] px-6 py-12 text-center ring-1 ring-[#1c1c19]/[0.06]">
+                <p className="text-sm font-medium text-[#1c1c19]">
                   {fr ? "Aucun personnage trouvé" : "No characters found"}
                 </p>
-                <p className="mt-1 text-xs text-[#828282]">
+                <p className="mt-1 text-xs text-[#6b6c66]">
                   {fr
                     ? "Essayez un autre mot-clé ou réinitialisez les filtres."
                     : "Try another keyword or reset filters."}
@@ -651,13 +651,13 @@ export default function CharactersPage() {
                       type="button"
                       onClick={() => selectCharacter(character.id)}
                       className={cn(
-                        "group relative flex flex-col overflow-hidden rounded-2xl bg-[#141618] text-left transition-all ring-1",
+                        "group relative flex flex-col overflow-hidden rounded-2xl bg-[#f8f9f4] text-left hf-motion ring-1",
                         isActive
-                          ? "shadow-[0_0_0_1px_rgba(209,254,23,0.45),0_12px_32px_rgba(0,0,0,0.4)] ring-[#d1fe17]"
-                          : "ring-white/[0.07] hover:ring-white/20",
+                          ? "shadow-[0_10px_28px_rgba(28,28,25,0.12)] ring-[#1c1c19]"
+                          : "ring-[#1c1c19]/[0.07] hover:ring-[#1c1c19]/20",
                       )}
                     >
-                      <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#0e1012]">
+                      <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#f3f4ef]">
                         <CharacterPortrait
                           assetId={character.reference_asset_id}
                           name={character.name}
@@ -677,7 +677,7 @@ export default function CharactersPage() {
                         </div>
                       </div>
                       <div className="px-3 py-2.5">
-                        <p className="line-clamp-2 text-xs leading-4 text-[#8e9094]">
+                        <p className="line-clamp-2 text-xs leading-4 text-[#6b6c66]">
                           {character.appearance.description ||
                             character.identity.personality ||
                             "—"}
@@ -692,7 +692,7 @@ export default function CharactersPage() {
 
           {/* RIGHT: STICKY INSPECTOR ("PLANCHE") — DESKTOP ONLY */}
           {selected && isDesktopInspector ? (
-            <aside className="hidden overflow-hidden rounded-2xl bg-[#141618] ring-1 ring-white/[0.08] xl:sticky xl:top-6 xl:block">
+            <aside className="hidden overflow-hidden rounded-2xl bg-[#f8f9f4] ring-1 ring-[#1c1c19]/[0.08] xl:sticky xl:top-6 xl:block">
               {inspectorBody}
             </aside>
           ) : null}
@@ -704,7 +704,7 @@ export default function CharactersPage() {
         open={!isDesktopInspector && mobileSheetOpen && Boolean(selected)}
         onOpenChange={setMobileSheetOpen}
       >
-        <DialogContent className="flex max-h-[calc(100vh-1.5rem)] flex-col gap-0 overflow-hidden border-white/10 bg-[#141618] p-0 text-white supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-w-md">
+        <DialogContent className="flex max-h-[calc(100vh-1.5rem)] flex-col gap-0 overflow-hidden border-[#1c1c19]/10 bg-[#f8f9f4] p-0 text-[#1c1c19] supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-w-md">
           <DialogHeader className="sr-only">
             <DialogTitle>{selected?.name ?? t.charactersSheet}</DialogTitle>
             <DialogDescription>{t.charactersLockedSheet}</DialogDescription>

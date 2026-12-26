@@ -59,19 +59,19 @@ export default function ContentPage() {
                 onClick={() => setFormatId(item.id)}
                 className="flex flex-col items-center gap-2"
               >
-                <span className="text-[11px] text-[#828282]">
+                <span className="text-[11px] text-[#6b6c66]">
                   {t[item.titleKey]} · {item.ratio}
                 </span>
                 <span
                   className={cn(
-                    "grid place-items-center rounded-md bg-[#17181b] px-4 text-center shadow-[0_18px_50px_rgba(0,0,0,0.35)] ring-1 ring-white/[0.08]",
+                    "grid place-items-center rounded-md bg-[#ffffff] px-4 text-center shadow-[0_12px_32px_rgba(28,28,25,0.10)] ring-1 ring-[#1c1c19]/[0.08]",
                     item.frame,
-                    formatId === item.id && "ring-2 ring-[#d1fe17]",
+                    formatId === item.id && "ring-2 ring-[#1c1c19]",
                   )}
                 >
                   <span>
-                    <span className="block text-sm text-white">{t[item.titleKey]}</span>
-                    <span className="mt-2 block text-xs leading-5 text-[#9a9a9a]">
+                    <span className="block text-sm text-[#1c1c19]">{t[item.titleKey]}</span>
+                    <span className="mt-2 block text-xs leading-5 text-[#6b6c66]">
                       {brief.trim() || t[item.hintKey]}
                     </span>
                   </span>
@@ -82,9 +82,9 @@ export default function ContentPage() {
         </StudioCanvas>
       }
       inspector={
-        <Card className="rounded-2xl bg-[#141618] ring-white/[0.08]">
+        <Card className="rounded-2xl bg-[#f8f9f4] ring-[#1c1c19]/[0.08]">
           <CardHeader>
-            <CardTitle className="text-white">{t.contentSettings}</CardTitle>
+            <CardTitle className="text-[#1c1c19]">{t.contentSettings}</CardTitle>
             <CardDescription>{t.contentLead}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -97,14 +97,14 @@ export default function ContentPage() {
                     type="button"
                     onClick={() => setFormatId(item.id)}
                     className={cn(
-                      "rounded-xl px-3 py-3 text-left ring-1 ring-white/[0.06]",
-                      formatId === item.id ? "bg-[#1c1e21] ring-[#d1fe17]" : "bg-[#101114]",
+                      "rounded-xl px-3 py-3 text-left ring-1 ring-[#1c1c19]/[0.06]",
+                      formatId === item.id ? "bg-[#f8f9f4] ring-[#1c1c19]" : "bg-[#ffffff]",
                     )}
                   >
-                    <p className="text-sm text-white">
+                    <p className="text-sm text-[#1c1c19]">
                       {t[item.titleKey]} · {item.ratio}
                     </p>
-                    <p className="mt-1 text-xs text-[#828282]">{t[item.hintKey]}</p>
+                    <p className="mt-1 text-xs text-[#6b6c66]">{t[item.hintKey]}</p>
                   </button>
                 ))}
               </div>
@@ -127,7 +127,7 @@ export default function ContentPage() {
               />
             </div>
           </CardContent>
-          <CardFooter className="border-white/[0.06] bg-transparent">
+          <CardFooter className="border-[#1c1c19]/[0.06] bg-transparent">
             <Button variant="brand" className="h-11 w-full rounded-xl" onClick={createContent}>
               {t.createContent}
             </Button>

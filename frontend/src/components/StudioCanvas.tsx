@@ -54,9 +54,9 @@ export function StudioCanvas({
   }
 
   return (
-    <div className="relative min-h-0 flex-1 overflow-hidden bg-[#101114]">
-      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 border-b border-white/[0.06] bg-[#101114]/90 px-3 py-2 backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-2 text-[11px] text-[#828282]">
+    <div className="relative min-h-0 flex-1 overflow-hidden bg-[#ffffff]">
+      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 border-b border-[#1c1c19]/[0.06] bg-[#ffffff]/90 px-3 py-2 backdrop-blur-md">
+        <div className="flex min-w-0 items-center gap-2 text-[11px] text-[#6b6c66]">
           <span>{t.videoCanvasSafe}</span>
           <span>·</span>
           <span>{label}</span>
@@ -110,8 +110,8 @@ export function StudioCanvas({
         onPointerUp={onCanvasPointerUp}
         onPointerCancel={onCanvasPointerUp}
         style={{
-          backgroundColor: "#121316",
-          backgroundImage: "radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px)",
+          backgroundColor: "var(--zy-canvas-bg)",
+          backgroundImage: "radial-gradient(var(--zy-canvas-dot) 1px, transparent 1px)",
           backgroundSize: `${18 * zoom}px ${18 * zoom}px`,
           backgroundPosition: `${pan.x}px ${pan.y}px`,
         }}

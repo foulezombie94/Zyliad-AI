@@ -205,22 +205,22 @@ export function StudioSearch({
       <DialogContent
         showCloseButton={false}
         overlayClassName="bg-black/70 supports-backdrop-filter:backdrop-blur-md"
-        className="gap-0 overflow-hidden rounded-2xl border-0 bg-[#161616] p-0 text-white shadow-[0_24px_80px_rgba(0,0,0,0.55)] ring-1 ring-white/10 sm:max-w-[560px]"
+        className="gap-0 overflow-hidden rounded-2xl border-0 bg-[#ffffff] p-0 text-[#1c1c19] shadow-[0_24px_80px_rgba(28,28,25,0.18)] ring-1 ring-[#1c1c19]/10 sm:max-w-[560px]"
       >
         <DialogTitle className="sr-only">{t.searchTitle}</DialogTitle>
         <DialogDescription className="sr-only">
           {t.searchHint}
         </DialogDescription>
 
-        <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3">
-          <Search size={16} strokeWidth={1.9} className="shrink-0 text-[#d1fe17]" />
+        <div className="flex items-center gap-3 border-b border-[#1c1c19]/[0.06] px-4 py-3">
+          <Search size={16} strokeWidth={1.9} className="shrink-0 text-[#55750a]" />
           <input
             ref={inputRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={onKeyDown}
             placeholder={t.searchPlaceholder}
-            className="h-9 min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-[#6f6f6f]"
+            className="h-9 min-w-0 flex-1 bg-transparent text-[15px] text-[#1c1c19] outline-none placeholder:text-[#6b6c66]"
           />
           <Kbd className="hidden sm:inline-flex">Esc</Kbd>
         </div>
@@ -228,17 +228,17 @@ export function StudioSearch({
         <div ref={listRef} className="studio-scroll-hidden max-h-[min(420px,58vh)] overflow-y-auto px-2 py-2">
           {items.length === 0 ? (
             <div className="px-3 py-10 text-center">
-              <p className="text-sm text-white">
+              <p className="text-sm text-[#1c1c19]">
                 {t.searchEmpty} « {query.trim()} »
               </p>
-              <p className="mt-1 text-xs text-[#8a8a8a]">
+              <p className="mt-1 text-xs text-[#6b6c66]">
                 {t.searchEmptyHint}
               </p>
             </div>
           ) : (
             groups.map((entry) => (
               <div key={entry.group} className="mb-2 last:mb-0">
-                <p className="px-2 py-1.5 text-[11px] font-medium tracking-[0.14em] text-[#6f6f6f] uppercase">
+                <p className="px-2 py-1.5 text-[11px] font-medium tracking-[0.14em] text-[#6b6c66] uppercase">
                   {entry.group}
                 </p>
                 {entry.items.map((item) => {
@@ -252,16 +252,16 @@ export function StudioSearch({
                       onClick={() => go(item.href)}
                       className={cn(
                         "flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left",
-                        selected ? "bg-white/[0.08]" : "hover:bg-white/[0.04]",
+                        selected ? "bg-[#1c1c19]/[0.08]" : "hover:bg-[#1c1c19]/[0.04]",
                       )}
                     >
                       <StudioGlyph icon={item.icon} tone={item.tone} active={selected} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] text-white">{item.title}</span>
-                        <span className="block truncate text-[12px] text-[#8a8a8a]">{item.hint}</span>
+                        <span className="block truncate text-[14px] text-[#1c1c19]">{item.title}</span>
+                        <span className="block truncate text-[12px] text-[#6b6c66]">{item.hint}</span>
                       </span>
                       {selected && (
-                        <CornerDownLeft size={13} strokeWidth={1.9} className="shrink-0 text-[#d1fe17]" />
+                        <CornerDownLeft size={13} strokeWidth={1.9} className="shrink-0 text-[#55750a]" />
                       )}
                     </button>
                   );
@@ -271,7 +271,7 @@ export function StudioSearch({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/[0.06] px-4 py-2.5 text-[11px] text-[#8a8a8a]">
+        <div className="flex items-center justify-between border-t border-[#1c1c19]/[0.06] px-4 py-2.5 text-[11px] text-[#6b6c66]">
           <span className="inline-flex items-center gap-1.5">
             <Kbd>
               <ArrowUp size={11} strokeWidth={2} />
@@ -307,7 +307,7 @@ function Kbd({
   return (
     <kbd
       className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-white/10 bg-white/[0.05] px-1 font-mono text-[10px] text-[#c8c8c8]",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-[#1c1c19]/10 bg-[#1c1c19]/[0.05] px-1 font-mono text-[10px] text-[#3f403b]",
         className,
       )}
     >

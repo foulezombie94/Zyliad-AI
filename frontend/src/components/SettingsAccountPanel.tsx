@@ -32,24 +32,24 @@ export function SettingsAccountPanel({ compact = false }: { compact?: boolean })
 
   return (
     <div className={compact ? "px-5 py-5" : "mx-auto max-w-2xl px-4 py-8 md:px-8"}>
-      <p className="text-[11px] font-medium tracking-[0.16em] text-[#6f6f6f] uppercase">
+      <p className="text-[11px] font-medium tracking-[0.16em] text-[#6b6c66] uppercase">
         {t.settings}
       </p>
-      <h1 className="mt-2 text-2xl font-semibold text-white">
+      <h1 className="mt-2 text-2xl font-semibold text-[#1c1c19]">
         {t.settingsAccountTitle}
       </h1>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-[#8a8a8a]">
+      <p className="mt-2 max-w-xl text-sm leading-6 text-[#6b6c66]">
         {t.settingsAccountBody}
       </p>
 
-      <div className="mt-6 overflow-hidden rounded-2xl ring-1 ring-white/[0.06]">
+      <div className="mt-6 overflow-hidden rounded-2xl ring-1 ring-[#1c1c19]/[0.06]">
         {rows.map((row) => (
           <div
             key={row.label}
-            className="flex items-center justify-between gap-4 border-b border-white/[0.06] bg-[#1c1e21] px-4 py-3 last:border-b-0"
+            className="flex items-center justify-between gap-4 border-b border-[#1c1c19]/[0.06] bg-[#f8f9f4] px-4 py-3 last:border-b-0"
           >
-            <span className="text-[13px] text-[#8a8a8a]">{row.label}</span>
-            <span className="truncate font-mono text-[13px] text-white">{row.value}</span>
+            <span className="text-[13px] text-[#6b6c66]">{row.label}</span>
+            <span className="truncate font-mono text-[13px] text-[#1c1c19]">{row.value}</span>
           </div>
         ))}
       </div>
