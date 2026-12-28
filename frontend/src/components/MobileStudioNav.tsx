@@ -161,7 +161,14 @@ export function MobileStudioNav({ credits }: { credits?: number }) {
                 <Coins size={15} className="text-[#d1fe17]" />
                 {t.credits}
               </span>
-              <span className="font-mono text-xs text-[#d1fe17]">{credits ?? "—"}</span>
+              {credits !== undefined ? (
+                <span className="font-mono text-xs tabular-nums text-[#d1fe17]">{credits}</span>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-7 animate-pulse rounded-full bg-[#d1fe17]/25 motion-reduce:animate-none"
+                />
+              )}
             </Link>
             <Link
               href="/studio/settings"

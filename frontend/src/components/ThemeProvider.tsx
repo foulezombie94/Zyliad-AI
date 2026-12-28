@@ -68,3 +68,15 @@ export function useTheme() {
   if (!context) throw new Error("useTheme must be used within ThemeProvider");
   return context;
 }
+
+const subscribeHydration = () => () => {};
+
+/**
+ * Color mode that is safe to render during SSR/hydration: always starts as the
+ * server default ("dark") and switches to the stored mode right after mount.
+ */
+export function useResolvedColorMode(): ColorMode {
+  const { mode } = useTheme();
+  const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
+  return hydrated ? mode : "dark";
+}

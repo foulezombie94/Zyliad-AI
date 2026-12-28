@@ -14,8 +14,10 @@ import {
   ImagePlus,
   Music,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
+  Star,
   Users,
   Wand2,
   X,
@@ -136,7 +138,7 @@ function readMusicDuration(file: File): Promise<number> {
 
 const QUICK_PROMPTS_FR = [
   {
-    label: "Un choix difficile",
+    label: "Choix difficile",
     text: "Un personnage doit faire un choix difficile avant la fin de la nuit, avec une ambiance visuelle cohérente et une émotion lisible.",
   },
   {
@@ -144,14 +146,14 @@ const QUICK_PROMPTS_FR = [
     text: "Un voyageur découvre un lieu mystérieux au lever du jour, la caméra révèle progressivement un détail inattendu.",
   },
   {
-    label: "Nouvelle rencontre",
+    label: "Rencontre",
     text: "Deux personnages se rencontrent pour la première fois dans un lieu calme, un geste discret change le ton de la scène.",
   },
 ];
 
 const QUICK_PROMPTS_EN = [
   {
-    label: "A difficult choice",
+    label: "Hard choice",
     text: "A character must make a difficult choice before the night ends, with a coherent visual mood and a clear emotional beat.",
   },
   {
@@ -183,6 +185,53 @@ function AspectGlyph({ aspect }: { aspect: AspectId }) {
   );
 }
 
+const INTELLIGENCE_LEVELS: Record<number, { fr: string; en: string }> = {
+  5: { fr: "Maximale", en: "Highest" },
+  4: { fr: "Élevée", en: "High" },
+  3: { fr: "Standard", en: "Standard" },
+  2: { fr: "Modérée", en: "Moderate" },
+  1: { fr: "Basique", en: "Basic" },
+};
+
+function intelligenceLevel(value: number, isEn: boolean) {
+  const key = Math.min(5, Math.max(1, Math.round(value)));
+  return isEn ? INTELLIGENCE_LEVELS[key].en : INTELLIGENCE_LEVELS[key].fr;
+}
+
+function IntelligenceMark({
+  value,
+  isEn,
+  showLevel = false,
+  className,
+}: {
+  value: number;
+  isEn: boolean;
+  showLevel?: boolean;
+  className?: string;
+}) {
+  const level = intelligenceLevel(value, isEn);
+  const label = isEn ? `Intelligence: ${level}` : `Intelligence : ${level}`;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-[#1c1c19]/[0.05] px-1.5 py-0.5 text-[10px] font-medium leading-none text-[#4f544d] ring-1 ring-inset ring-[#1c1c19]/[0.06] dark:bg-white/[0.06] dark:text-[#c2c7bf] dark:ring-white/[0.06]",
+        className,
+      )}
+    >
+      <Star
+        size={10}
+        strokeWidth={1.5}
+        aria-hidden="true"
+        className="size-2.5 shrink-0 fill-[#d1fe17] text-[#d1fe17]"
+      />
+      {showLevel ? <span>{level}</span> : null}
+    </span>
+  );
+}
+
 export default function VideoGenerationPage() {
   const router = useRouter();
   const { locale, t } = useLanguage();
@@ -208,6 +257,7 @@ export default function VideoGenerationPage() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [charactersLoading, setCharactersLoading] = useState(true);
   const [charactersError, setCharactersError] = useState<string | null>(null);
+  const [charactersReloadKey, setCharactersReloadKey] = useState(0);
   const [selectedCharacterIds, setSelectedCharacterIds] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerSearch, setPickerSearch] = useState("");
@@ -234,14 +284,14 @@ export default function VideoGenerationPage() {
     let active = true;
     setCharactersLoading(true);
     setCharactersError(null);
-    apiWhenReady<Character[]>("/v1/characters")
+    apiWhenReady<Character[]>("/v1/characters", 4)
       .then((rows) => {
         if (active) setCharacters(rows ?? []);
       })
-      .catch((err) => {
+      .catch(() => {
         if (active) {
           setCharactersError(
-            err instanceof Error ? err.message : isEn ? "Failed to load cast" : "Impossible de charger vos personnages",
+            isEn ? "Couldn’t load your characters." : "Impossible de charger vos personnages.",
           );
         }
       })
@@ -251,7 +301,11 @@ export default function VideoGenerationPage() {
     return () => {
       active = false;
     };
-  }, [isEn]);
+  }, [isEn, charactersReloadKey]);
+
+  function reloadCharacters() {
+    setCharactersReloadKey((key) => key + 1);
+  }
 
   const mobileSteps = isSimpleVideo
     ? (["idea", "cast", "video", "format", "review"] as const)
@@ -462,7 +516,7 @@ export default function VideoGenerationPage() {
       </header>
 
       {/* Main split workspace: stage + inspector */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_430px] xl:grid-cols-[minmax(0,1fr)_460px]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_404px] xl:grid-cols-[minmax(0,1fr)_420px]">
         {/* Mobile / tablet inline preview stage */}
         <section
           className={cn(
@@ -494,7 +548,7 @@ export default function VideoGenerationPage() {
 
         {/* Right studio inspector */}
         <aside className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#ffffff] lg:border-l lg:border-[#1c1c19]/[0.06]">
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-3 py-3 sm:px-4 lg:overflow-y-auto lg:pb-3">
+          <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden px-3 py-2.5 sm:px-4 lg:overflow-y-auto lg:pb-2.5">
             <div className="shrink-0 lg:hidden">
               <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#6b6c66]">
                 <span>
@@ -514,14 +568,14 @@ export default function VideoGenerationPage() {
               </div>
             </div>
             {/* 1. Prompt */}
-            <div className={cn("relative z-0 flex min-h-0 flex-col gap-2 lg:shrink-0", mobileStepClass("idea"))}>
+            <div className={cn("relative z-0 flex min-h-0 flex-col gap-2 lg:flex-1 lg:basis-0", mobileStepClass("idea"))}>
               <Label htmlFor="video-prompt" className="text-xs font-medium uppercase tracking-wider text-[#6b6c66]">
                   {t.prompt}
               </Label>
               <Textarea
                 id="video-prompt"
                 ref={promptRef}
-                className="field-sizing-fixed min-h-[84px] w-full resize-y overflow-y-auto rounded-xl border-[#1c1c19]/[0.08] bg-[#f3f4ef] text-[16px] leading-snug text-[#1c1c19] placeholder:text-[#86877f] focus-visible:border-[#0b83e6] sm:text-sm lg:min-h-[104px]"
+                className="field-sizing-fixed min-h-[84px] w-full resize-y overflow-y-auto rounded-xl border-[#1c1c19]/[0.08] bg-[#f3f4ef] text-[16px] leading-snug text-[#1c1c19] placeholder:text-[#86877f] focus-visible:border-[#0b83e6] sm:text-sm lg:min-h-[92px] lg:flex-1"
                 placeholder={t.videoPrompt}
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value)}
@@ -530,15 +584,14 @@ export default function VideoGenerationPage() {
                 <p className="text-[11px] leading-4 text-[#6b6c66]">{t.videoPromptHint}</p>
               ) : null}
               {!prompt.trim() ? (
-                <div className="flex shrink-0 flex-wrap gap-1">
+                <div className="-mx-0.5 flex shrink-0 flex-nowrap gap-1 overflow-x-auto px-0.5 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {quickPrompts.map((idea) => (
                     <button
                       key={idea.label}
                       type="button"
                       onClick={() => setPrompt(idea.text)}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#1c1c19]/[0.05] px-2 py-1 text-[11px] text-[#3f403b] ring-1 ring-[#1c1c19]/[0.07] transition-colors hover:bg-[#1c1c19]/[0.1] hover:text-[#1c1c19]"
+                      className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[#1c1c19]/[0.05] px-2.5 py-1 text-[11px] text-[#3f403b] ring-1 ring-[#1c1c19]/[0.07] transition-colors hover:bg-[#1c1c19]/[0.1] hover:text-[#1c1c19]"
                     >
-                      <Sparkles size={10} className="text-[#6b6c66]" />
                       {idea.label}
                     </button>
                   ))}
@@ -607,251 +660,269 @@ export default function VideoGenerationPage() {
               </div>
             ) : null}
 
-            <div className={cn("contents", !isSimpleVideo && "lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-start lg:gap-2")}>
-            {/* 2. Account Characters Casting */}
-            <div className={cn("relative z-10 flex shrink-0 flex-col space-y-1.5 rounded-xl bg-[#f6f7f2] p-2 ring-1 ring-[#1c1c19]/[0.07] max-lg:min-h-0 max-lg:overflow-hidden", "max-lg:flex-1 max-lg:basis-0", mobileStepClass("cast"))}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="grid size-6 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#6b6c66]">
-                    <Users size={13} />
-                  </span>
-                  <span className="text-[11px] font-medium tracking-wide text-[#6b6c66] uppercase">
-                    {isEn ? "Character" : "Personnage"}
-                  </span>
-                  {selectedCharacters.length > 0 ? (
-                    <span className="rounded-full bg-[#d1fe17] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-black">
-                      {selectedCharacters.length}
+            <div
+              className={cn(
+                "max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:basis-0 max-lg:flex-col max-lg:gap-1.5",
+                !isSimpleVideo && "lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-2",
+              )}
+            >
+              {/* 2. Account Characters Casting */}
+              <div
+                className={cn(
+                  "relative z-10 flex min-w-0 shrink-0 flex-col gap-1.5 rounded-xl bg-[#f6f7f2] p-2 ring-1 ring-[#1c1c19]/[0.07] max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-hidden",
+                  mobileStepClass("cast"),
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-[11px] font-medium tracking-wide text-[#6b6c66] uppercase">
+                      {isEn ? "Character" : "Personnage"}
                     </span>
-                  ) : null}
+                    {selectedCharacters.length > 0 ? (
+                      <span className="rounded-full bg-[#d1fe17] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-black">
+                        {selectedCharacters.length}
+                      </span>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 gap-1 rounded-lg px-2 text-xs text-[#55564f] hover:bg-[#1c1c19]/[0.05] hover:text-[#1c1c19]"
+                    onClick={() => setPickerOpen(true)}
+                  >
+                    <Plus size={12} />
+                    {isEn ? "Browse" : "Gérer"}
+                  </Button>
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 gap-1 rounded-lg px-2 text-xs text-[#55564f] hover:bg-[#1c1c19]/[0.05] hover:text-[#1c1c19]"
-                  onClick={() => setPickerOpen(true)}
-                >
-                  <Plus size={12} />
-                  {isEn ? "Browse" : "Gérer"}
-                </Button>
-              </div>
 
-              {/* Inline quick-toggle strip of account characters */}
-              {charactersLoading ? (
-                <div className="flex gap-2 overflow-hidden">
-                  {[0, 1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="h-12 w-11 shrink-0 animate-pulse rounded-lg bg-[#1c1c19]/[0.05]"
-                    />
-                  ))}
-                </div>
-              ) : characters.length > 0 ? (
-                <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 [scrollbar-width:none] max-lg:mx-0 max-lg:grid max-lg:min-h-0 max-lg:flex-1 max-lg:grid-cols-3 max-lg:content-start max-lg:gap-2 max-lg:overflow-y-auto max-lg:px-0 [&::-webkit-scrollbar]:hidden">
-                  {characters.map((char) => {
-                    const active = selectedCharacterIds.includes(char.id);
-                    return (
-                      <button
-                        key={char.id}
-                        type="button"
-                        onClick={() => toggleCharacter(char.id)}
-                        className={cn(
-                          "group relative flex w-[50px] shrink-0 flex-col items-center gap-0.5 rounded-lg p-0.5 text-center hf-motion max-lg:w-full max-lg:gap-1 max-lg:rounded-xl max-lg:p-1.5",
-                          active
-                            ? "bg-[#1c1c19]/[0.08] ring-1 ring-[#1c1c19]/25"
-                            : "bg-[#ffffff] ring-1 ring-[#1c1c19]/[0.07] hover:ring-[#1c1c19]/25",
-                        )}
-                      >
-                        <div className="relative size-10 overflow-hidden rounded-md bg-[#f3f4ef] max-lg:aspect-[3/4] max-lg:h-auto max-lg:w-full">
-                          <CharacterPortrait
-                            assetId={char.reference_asset_id}
-                            name={char.name}
-                            className="text-sm"
-                          />
-                          {active ? (
-                            <span className="absolute right-0.5 top-0.5 grid size-4 place-items-center rounded-full bg-[#d1fe17] text-black shadow">
-                              <Check size={10} strokeWidth={3} />
-                            </span>
-                          ) : null}
-                        </div>
-                        <span
+                {/* Inline quick-toggle strip of account characters */}
+                {charactersLoading ? (
+                  <div className="flex flex-1 gap-1.5 overflow-hidden">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div
+                        key={i}
+                        className="h-[58px] w-[50px] shrink-0 animate-pulse rounded-lg bg-[#1c1c19]/[0.05] motion-reduce:animate-none max-lg:h-auto max-lg:min-h-[110px] max-lg:w-full"
+                      />
+                    ))}
+                  </div>
+                ) : characters.length > 0 ? (
+                  <div className="flex flex-1 gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] max-lg:grid max-lg:min-h-0 max-lg:grid-cols-3 max-lg:content-start max-lg:gap-2 max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:pb-0 [&::-webkit-scrollbar]:hidden">
+                    {characters.map((char) => {
+                      const active = selectedCharacterIds.includes(char.id);
+                      return (
+                        <button
+                          key={char.id}
+                          type="button"
+                          onClick={() => toggleCharacter(char.id)}
                           className={cn(
-                            "w-full truncate text-[10px] font-medium",
-                            active ? "text-[#1c1c19]" : "text-[#3f403b]",
+                            "group relative flex w-[50px] shrink-0 flex-col items-center gap-0.5 rounded-lg p-0.5 text-center hf-motion max-lg:w-full max-lg:gap-1 max-lg:rounded-xl max-lg:p-1.5",
+                            active
+                              ? "bg-[#1c1c19]/[0.08] ring-1 ring-[#1c1c19]/25"
+                              : "bg-[#ffffff] ring-1 ring-[#1c1c19]/[0.07] hover:ring-[#1c1c19]/25",
                           )}
                         >
-                          {char.name}
-                        </span>
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => setCreateMode("simple")}
-                    className="flex w-[50px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-[#1c1c19]/[0.15] bg-[#ffffff] p-0.5 text-[#6b6c66] transition-colors hover:border-[#1c1c19]/35 hover:text-[#3f5a06] max-lg:min-h-[120px] max-lg:w-full max-lg:rounded-xl"
-                  >
-                    <span className="grid size-8 place-items-center rounded-md bg-[#1c1c19]/[0.04] max-lg:size-10">
-                      <ImagePlus size={15} />
-                    </span>
-                    <span className="text-[10px] font-medium">
-                      {isEn ? "New" : "Nouveau"}
-                    </span>
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-[#1c1c19]/[0.12] bg-[#ffffff] px-2.5 py-2.5 text-center">
-                  <p className="text-xs text-[#6b6c66]">
-                    {charactersError ??
-                      (isEn
-                        ? "No character yet."
-                        : "Aucun personnage.")}
-                  </p>
-                  <div className="flex w-full gap-2">
-                    <Button
+                          <div className="relative size-10 overflow-hidden rounded-md bg-[#f3f4ef] max-lg:aspect-[3/4] max-lg:h-auto max-lg:w-full">
+                            <CharacterPortrait
+                              assetId={char.reference_asset_id}
+                              name={char.name}
+                              className="text-sm"
+                            />
+                            {active ? (
+                              <span className="absolute right-0.5 top-0.5 grid size-4 place-items-center rounded-full bg-[#d1fe17] text-black shadow">
+                                <Check size={10} strokeWidth={3} />
+                              </span>
+                            ) : null}
+                          </div>
+                          <span
+                            className={cn(
+                              "w-full truncate text-[10px] font-medium",
+                              active ? "text-[#1c1c19]" : "text-[#3f403b]",
+                            )}
+                          >
+                            {char.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    <button
                       type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="h-8 flex-1 gap-1.5 rounded-lg text-xs"
                       onClick={() => setCreateMode("simple")}
+                      className="flex w-[50px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-[#1c1c19]/[0.15] bg-[#ffffff] p-0.5 text-[#6b6c66] transition-colors hover:border-[#1c1c19]/35 hover:text-[#3f5a06] max-lg:min-h-[120px] max-lg:w-full max-lg:rounded-xl"
                     >
-                      <ImagePlus size={12} />
-                      {isEn ? "Import" : "Sans IA"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="brand"
-                      size="sm"
-                      className="h-8 flex-1 gap-1.5 rounded-lg text-xs"
-                      onClick={() => setCreateMode("full")}
-                    >
-                      <Wand2 size={12} />
-                      {isEn ? "With AI" : "Avec IA"}
-                    </Button>
+                      <span className="grid size-8 place-items-center rounded-md bg-[#1c1c19]/[0.04] max-lg:size-10">
+                        <ImagePlus size={15} />
+                      </span>
+                      <span className="text-[10px] font-medium">
+                        {isEn ? "New" : "Nouveau"}
+                      </span>
+                    </button>
                   </div>
-                </div>
-              )}
-            </div>
+                ) : (
+                  <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[#1c1c19]/[0.12] bg-[#ffffff] px-2.5 py-2.5 text-center">
+                    <p className="text-xs leading-snug text-[#6b6c66]">
+                      {charactersError ??
+                        (isEn
+                          ? "No character yet."
+                          : "Aucun personnage pour le moment.")}
+                    </p>
+                    <div className="flex w-full gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 min-w-0 flex-1 gap-1 rounded-lg px-1.5 text-[11px] font-medium"
+                        onClick={() => setCreateMode("simple")}
+                      >
+                        <ImagePlus size={12} />
+                        {isEn ? "Import" : "Sans IA"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 min-w-0 flex-1 gap-1 rounded-lg px-1.5 text-[11px] font-medium"
+                        onClick={() => setCreateMode("full")}
+                      >
+                        <Wand2 size={12} />
+                        {isEn ? "With AI" : "Avec IA"}
+                      </Button>
+                    </div>
+                    {charactersError ? (
+                      <button
+                        type="button"
+                        onClick={reloadCharacters}
+                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#6b6c66] transition-colors hover:bg-[#1c1c19]/[0.05] hover:text-[#1c1c19] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b83e6]/40"
+                      >
+                        <RefreshCw size={11} />
+                        {isEn ? "Retry" : "Réessayer"}
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+              </div>
 
-            {!isSimpleVideo ? (
-              <div className={cn("shrink-0 max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:basis-0 max-lg:flex-col max-lg:gap-1.5", mobileStepClass("cast"))}>
-                <input
-                  ref={musicInputRef}
-                  type="file"
-                  hidden
-                  accept=".mp3,.wav,.m4a,.aac,.ogg,audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg"
-                  onChange={(event) => {
-                    const chosen = event.target.files?.[0] ?? null;
-                    event.target.value = "";
-                    if (!chosen) return;
-                    void (async () => {
-                      if (!musicExtensionOk(chosen)) {
-                        setMusicError(
-                          isEn
-                            ? "Use MP3, WAV, M4A, AAC or OGG."
-                            : "Formats acceptés : MP3, WAV, M4A, AAC, OGG.",
-                        );
-                        return;
-                      }
-                      if (chosen.size > MAX_MUSIC_BYTES) {
-                        setMusicError(isEn ? "Music must be 15 MB or less." : "Taille maximale : 15 Mo.");
-                        return;
-                      }
-                      try {
-                        const duration = await readMusicDuration(chosen);
-                        if (duration > MAX_MUSIC_SECONDS) {
+              {!isSimpleVideo ? (
+                <div
+                  className={cn(
+                    "flex min-h-0 min-w-0 shrink-0 flex-col gap-1.5 rounded-xl bg-[#f6f7f2] p-2 ring-1 ring-[#1c1c19]/[0.07] max-lg:flex-1 max-lg:basis-0",
+                    mobileStepClass("cast"),
+                  )}
+                >
+                  <input
+                    ref={musicInputRef}
+                    type="file"
+                    hidden
+                    accept=".mp3,.wav,.m4a,.aac,.ogg,audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg"
+                    onChange={(event) => {
+                      const chosen = event.target.files?.[0] ?? null;
+                      event.target.value = "";
+                      if (!chosen) return;
+                      void (async () => {
+                        if (!musicExtensionOk(chosen)) {
                           setMusicError(
-                            isEn ? "Music must be 10 minutes or less." : "Durée maximale : 10 minutes.",
+                            isEn
+                              ? "Use MP3, WAV, M4A, AAC or OGG."
+                              : "Formats acceptés : MP3, WAV, M4A, AAC, OGG.",
                           );
                           return;
                         }
-                      } catch {
-                        setMusicError(
-                          isEn ? "Could not read this music file." : "Impossible de lire cette musique.",
-                        );
-                        return;
-                      }
-                      setMusicFile(chosen);
-                      setMusicError(null);
-                    })();
-                  }}
-                />
-                <div className="flex h-9 items-center gap-2 rounded-lg bg-[#f6f7f2] px-2.5 ring-1 ring-[#1c1c19]/[0.07] max-lg:hidden">
-                  <p className="shrink-0 text-[11px] font-medium tracking-wide text-[#6b6c66] uppercase">{t.seriesMusic}</p>
-                  <button
-                    type="button"
-                    onClick={() => musicInputRef.current?.click()}
-                    title={
-                      isEn
-                        ? "Optional · 1 track · MP3, WAV, M4A, AAC, OGG · 15 MB · 10 min max"
-                        : "Optionnel · 1 musique · MP3, WAV, M4A, AAC, OGG · 15 Mo · 10 min max"
-                    }
-                    className="inline-flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-[#1c1c19]/[0.05] px-2 text-[11px] text-[#55564f] transition-colors hover:bg-[#1c1c19]/[0.1]"
-                  >
-                    <Music size={12} />
-                    <span className="truncate">
-                      {musicFile
-                        ? musicFile.name
-                        : isEn
-                          ? "Add a file (optional)"
-                          : "Ajouter un fichier (optionnel)"}
+                        if (chosen.size > MAX_MUSIC_BYTES) {
+                          setMusicError(isEn ? "Music must be 15 MB or less." : "Taille maximale : 15 Mo.");
+                          return;
+                        }
+                        try {
+                          const duration = await readMusicDuration(chosen);
+                          if (duration > MAX_MUSIC_SECONDS) {
+                            setMusicError(
+                              isEn ? "Music must be 10 minutes or less." : "Durée maximale : 10 minutes.",
+                            );
+                            return;
+                          }
+                        } catch {
+                          setMusicError(
+                            isEn ? "Could not read this music file." : "Impossible de lire cette musique.",
+                          );
+                          return;
+                        }
+                        setMusicFile(chosen);
+                        setMusicError(null);
+                      })();
+                    }}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#6b6c66]">
+                        <Music size={13} />
+                      </span>
+                      <span className="truncate text-[11px] font-medium tracking-wide text-[#6b6c66] uppercase">
+                        {t.seriesMusic}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-[10px] text-[#6b6c66]">
+                      {isEn ? "Optional" : "Optionnel"}
                     </span>
-                  </button>
-                  {musicFile ? (
+                  </div>
+                  <div className="flex min-h-[58px] flex-1 items-stretch gap-1.5 max-lg:min-h-[120px]">
                     <button
                       type="button"
-                      aria-label={isEn ? "Remove music" : "Retirer la musique"}
-                      onClick={() => {
-                        setMusicFile(null);
-                        if (musicInputRef.current) musicInputRef.current.value = "";
-                      }}
-                      className="grid size-6 shrink-0 place-items-center rounded-md text-[#55564f] hover:bg-[#1c1c19]/[0.08] hover:text-[#1c1c19]"
+                      onClick={() => musicInputRef.current?.click()}
+                      title={
+                        isEn
+                          ? "1 track · MP3, WAV, M4A, AAC, OGG · 15 MB · 10 min max"
+                          : "1 musique · MP3, WAV, M4A, AAC, OGG · 15 Mo · 10 min max"
+                      }
+                      className={cn(
+                        "flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border bg-[#ffffff] px-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0b83e6]/40",
+                        musicFile
+                          ? "border-solid border-[#1c1c19]/[0.10] hover:border-[#1c1c19]/25"
+                          : "border-dashed border-[#1c1c19]/[0.16] hover:border-[#1c1c19]/35 hover:bg-[#1c1c19]/[0.03]",
+                      )}
                     >
-                      <X size={12} />
+                      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#6b6c66]">
+                        <Music size={14} />
+                      </span>
+                      <span className="min-w-0 flex-1 py-1">
+                        <span className="block truncate text-xs font-medium leading-4 text-[#1c1c19]">
+                          {musicFile
+                            ? musicFile.name
+                            : isEn
+                              ? "Add audio"
+                              : "Ajouter une musique"}
+                        </span>
+                        <span className="block truncate text-[10px] leading-4 text-[#6b6c66]">
+                          {musicFile
+                            ? isEn
+                              ? "Click to replace"
+                              : "Cliquer pour remplacer"
+                            : "MP3, WAV, M4A, OGG"}
+                        </span>
+                      </span>
                     </button>
-                  ) : null}
+                    {musicFile ? (
+                      <button
+                        type="button"
+                        aria-label={isEn ? "Remove music" : "Retirer la musique"}
+                        onClick={() => {
+                          setMusicFile(null);
+                          if (musicInputRef.current) musicInputRef.current.value = "";
+                        }}
+                        className="grid w-9 shrink-0 place-items-center rounded-lg bg-[#1c1c19]/[0.05] text-[#55564f] transition-colors hover:bg-[#1c1c19]/10 hover:text-[#1c1c19]"
+                      >
+                        <X size={13} />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => musicInputRef.current?.click()}
-                  className="hidden h-full min-h-0 flex-1 flex-col items-start justify-center gap-1 rounded-xl bg-[#f6f7f2] px-4 text-left ring-1 ring-[#1c1c19]/[0.08] max-lg:flex"
-                >
-                  <span className="flex min-w-0 items-center gap-2 text-base font-semibold text-[#1c1c19]">
-                    <Music size={16} className="shrink-0 text-[#6b6c66]" />
-                    <span className="truncate">
-                      {musicFile
-                        ? musicFile.name
-                        : isEn
-                          ? "Add a file (optional)"
-                          : "Ajouter un fichier (optionnel)"}
-                    </span>
-                  </span>
-                  <span className="text-sm text-[#6b6c66]">
-                    {isEn ? "Optional" : "Optionnel"}
-                    {" · "}
-                    {isEn
-                      ? "MP3, WAV, M4A, AAC, OGG · 15 MB · 10 min"
-                      : "MP3, WAV, M4A, AAC, OGG · 15 Mo · 10 min"}
-                  </span>
-                </button>
-                {musicFile ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMusicFile(null);
-                      if (musicInputRef.current) musicInputRef.current.value = "";
-                    }}
-                    className="hidden h-11 shrink-0 rounded-xl bg-[#f3f4ef] text-sm text-[#3f403b] ring-1 ring-[#1c1c19]/[0.08] max-lg:block"
-                  >
-                    {isEn ? "Remove file" : "Retirer le fichier"}
-                  </button>
-                ) : null}
-                {musicError ? <p className="mt-1 text-[11px] text-[#d3182a]">{musicError}</p> : null}
-              </div>
-            ) : null}
+              ) : null}
             </div>
+            {musicError ? (
+              <p className="-mt-1 text-[11px] text-[#d3182a]">{musicError}</p>
+            ) : null}
 
+            <div className={cn("contents", !isSimpleVideo && "lg:grid lg:grid-cols-2 lg:items-end lg:gap-2")}>
             {/* 3. Video Model */}
-            <div className={cn("shrink-0 space-y-1 max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col", mobileStepClass("video"))}>
+            <div className={cn("min-w-0 shrink-0 space-y-1 max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col", mobileStepClass("video"))}>
               <Label htmlFor="video-model" className="text-xs font-medium uppercase tracking-wider text-[#6b6c66] max-lg:sr-only">
                 {isEn ? "Video model" : "Modèle vidéo"}
               </Label>
@@ -873,12 +944,20 @@ export default function VideoGenerationPage() {
                           : "bg-[#f3f4ef] text-[#1c1c19] ring-[#1c1c19]/[0.08]",
                       )}
                     >
-                      <span className="flex w-full items-center gap-2">
+                      <span className="flex w-full min-w-0 items-center gap-1.5">
                         <PipelineModelMark model={item} className="size-7 shrink-0 rounded-md" />
                         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.name}</span>
                       </span>
-                      <span className={cn("text-[11px]", active ? "text-black/70" : "text-[#6b6c66]")}>
-                        {videoResolutions(item.id).join(" · ")}
+                      <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            "truncate text-[11px]",
+                            active ? "text-black/70 dark:text-white/70" : "text-[#6b6c66]",
+                          )}
+                        >
+                          {videoResolutions(item.id).join(" · ")}
+                        </span>
+                        <IntelligenceMark value={item.quality} isEn={isEn} />
                       </span>
                     </button>
                   );
@@ -888,15 +967,16 @@ export default function VideoGenerationPage() {
                 <SelectTrigger
                   id="video-model"
                   aria-label={isEn ? "Video model" : "Modèle vidéo"}
-                  className="h-9 w-full rounded-lg border-[#1c1c19]/[0.08] bg-[#f3f4ef] max-lg:hidden"
+                  className="h-9 w-full min-w-0 rounded-lg border-[#1c1c19]/[0.08] bg-[#f3f4ef] px-2 max-lg:hidden"
                 >
                   <SelectValue>
-                    <span className="flex min-w-0 flex-1 items-center justify-between gap-2 pr-1">
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <PipelineModelMark model={selectedModel} className="size-6 shrink-0 rounded-md" />
-                        <span className="truncate text-sm font-medium text-[#1c1c19]">
+                    <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <PipelineModelMark model={selectedModel} className="size-5 shrink-0 rounded-md" />
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#1c1c19]">
                           {selectedModel.name}
                         </span>
+                        <IntelligenceMark value={selectedModel.quality} isEn={isEn} />
                       </span>
                     </span>
                   </SelectValue>
@@ -904,7 +984,8 @@ export default function VideoGenerationPage() {
                 <SelectContent
                   position="popper"
                   align="start"
-                  className="w-[var(--radix-select-trigger-width)] border-[#1c1c19]/10 bg-[#f3f4ef]"
+                  collisionPadding={8}
+                  className="w-[320px] max-w-[calc(100vw-24px)] border-[#1c1c19]/10 bg-[#f3f4ef]"
                 >
                   <SelectGroup>
                     {MODELS.map((item) => (
@@ -914,6 +995,7 @@ export default function VideoGenerationPage() {
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className="flex items-center justify-between gap-2">
                               <span className="truncate text-sm text-[#1c1c19]">{item.name}</span>
+                              <IntelligenceMark value={item.quality} isEn={isEn} showLevel />
                             </span>
                             <span className="line-clamp-1 text-[11px] text-[#6b6c66]">
                               {isEn ? item.hintEn : item.hintFr}
@@ -928,7 +1010,7 @@ export default function VideoGenerationPage() {
             </div>
 
             {!isSimpleVideo ? (
-              <div className={cn("shrink-0 space-y-1 max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col", mobileStepClass("image"))}>
+              <div className={cn("min-w-0 shrink-0 space-y-1 max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col", mobileStepClass("image"))}>
                 <Label htmlFor="video-image-model" className="text-xs font-medium uppercase tracking-wider text-[#6b6c66] max-lg:sr-only">
                   {isEn ? "Image model" : "Modèle d’image"}
                 </Label>
@@ -950,12 +1032,20 @@ export default function VideoGenerationPage() {
                             : "bg-[#f3f4ef] text-[#1c1c19] ring-[#1c1c19]/[0.08]",
                         )}
                       >
-                        <span className="flex w-full items-center gap-2">
+                        <span className="flex w-full min-w-0 items-center gap-1.5">
                           <PipelineModelMark model={item} className="size-7 shrink-0 rounded-md" />
                           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.name}</span>
                         </span>
-                        <span className={cn("line-clamp-1 text-[11px]", active ? "text-black/70" : "text-[#6b6c66]")}>
-                          {isEn ? item.hintEn : item.hintFr}
+                        <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                          <span
+                            className={cn(
+                              "line-clamp-1 min-w-0 text-[11px]",
+                              active ? "text-black/70 dark:text-white/70" : "text-[#6b6c66]",
+                            )}
+                          >
+                            {isEn ? item.hintEn : item.hintFr}
+                          </span>
+                          <IntelligenceMark value={item.quality} isEn={isEn} />
                         </span>
                       </button>
                     );
@@ -965,15 +1055,16 @@ export default function VideoGenerationPage() {
                   <SelectTrigger
                     id="video-image-model"
                     aria-label={isEn ? "Image model" : "Modèle d’image"}
-                    className="h-9 w-full rounded-lg border-[#1c1c19]/[0.08] bg-[#f3f4ef] max-lg:hidden"
+                    className="h-9 w-full min-w-0 rounded-lg border-[#1c1c19]/[0.08] bg-[#f3f4ef] px-2 max-lg:hidden"
                   >
                     <SelectValue>
-                      <span className="flex min-w-0 flex-1 items-center justify-between gap-2 pr-1">
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <PipelineModelMark model={selectedImageModel} className="size-6 shrink-0 rounded-md" />
-                          <span className="truncate text-sm font-medium text-[#1c1c19]">
+                      <span className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+                        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <PipelineModelMark model={selectedImageModel} className="size-5 shrink-0 rounded-md" />
+                          <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#1c1c19]">
                             {selectedImageModel.name}
                           </span>
+                          <IntelligenceMark value={selectedImageModel.quality} isEn={isEn} />
                         </span>
                       </span>
                     </SelectValue>
@@ -981,7 +1072,8 @@ export default function VideoGenerationPage() {
                   <SelectContent
                     position="popper"
                     align="start"
-                    className="w-[var(--radix-select-trigger-width)] border-[#1c1c19]/10 bg-[#f3f4ef]"
+                    collisionPadding={8}
+                    className="w-[320px] max-w-[calc(100vw-24px)] border-[#1c1c19]/10 bg-[#f3f4ef]"
                   >
                     <SelectGroup>
                       {PIPELINE_MODELS.image.map((item) => (
@@ -991,6 +1083,7 @@ export default function VideoGenerationPage() {
                             <span className="flex min-w-0 flex-1 flex-col">
                               <span className="flex items-center justify-between gap-2">
                                 <span className="truncate text-sm text-[#1c1c19]">{item.name}</span>
+                                <IntelligenceMark value={item.quality} isEn={isEn} showLevel />
                               </span>
                               <span className="line-clamp-1 text-[11px] text-[#6b6c66]">
                                 {isEn ? item.hintEn : item.hintFr}
@@ -1004,14 +1097,15 @@ export default function VideoGenerationPage() {
                 </Select>
               </div>
             ) : null}
+            </div>
 
             {/* 4. Format / Duration / Quality segmented controls */}
-            <div className={cn("shrink-0 space-y-1.5 max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col max-lg:gap-2 max-lg:overflow-hidden", currentMobileStep === "format" ? "" : "max-lg:hidden")}>
+            <div className={cn("shrink-0 space-y-1 max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col max-lg:gap-2 max-lg:space-y-0 max-lg:overflow-hidden", currentMobileStep === "format" ? "" : "max-lg:hidden")}>
               <div className="space-y-1 max-lg:flex max-lg:min-h-0 max-lg:flex-[3] max-lg:flex-col">
-                <Label className="text-xs font-medium uppercase tracking-wider text-[#6b6c66]">
+                <Label className="text-[11px] font-medium uppercase tracking-wider text-[#6b6c66] lg:text-xs">
                   {t.aspectRatio}
                 </Label>
-                <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#f3f4ef] p-1 ring-1 ring-[#1c1c19]/[0.07] max-lg:min-h-0 max-lg:flex-1 max-lg:gap-1.5 max-lg:bg-transparent max-lg:p-0 max-lg:ring-0">
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#f3f4ef] p-0.5 ring-1 ring-[#1c1c19]/[0.07] max-lg:min-h-0 max-lg:flex-1 max-lg:gap-1.5 max-lg:bg-transparent max-lg:p-0 max-lg:ring-0">
                   {ASPECTS.map((value) => {
                     const active = aspect === value;
                     return (
@@ -1021,7 +1115,7 @@ export default function VideoGenerationPage() {
                         aria-pressed={active}
                         onClick={() => setAspect(value)}
                         className={cn(
-                          "zy-video-choice flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium hf-motion max-lg:h-full max-lg:min-h-0 max-lg:rounded-xl max-lg:text-base",
+                          "zy-video-choice flex h-7 items-center justify-center gap-1.5 rounded-lg text-xs font-medium hf-motion max-lg:h-full max-lg:min-h-0 max-lg:rounded-xl max-lg:text-base",
                           active
                             ? "bg-[#d1fe17] text-black shadow-sm"
                             : "text-[#55564f] hover:bg-[#1c1c19]/[0.05] hover:text-[#1c1c19] max-lg:bg-[#f3f4ef] max-lg:ring-1 max-lg:ring-[#1c1c19]/[0.08]",
@@ -1036,10 +1130,10 @@ export default function VideoGenerationPage() {
               </div>
 
               <div className="space-y-1 max-lg:flex max-lg:min-h-0 max-lg:flex-[3] max-lg:flex-col">
-                <Label className="text-xs font-medium uppercase tracking-wider text-[#6b6c66]">
+                <Label className="text-[11px] font-medium uppercase tracking-wider text-[#6b6c66] lg:text-xs">
                   {t.duration}
                 </Label>
-                <div className="grid grid-cols-5 gap-1 rounded-xl bg-[#f3f4ef] p-1 ring-1 ring-[#1c1c19]/[0.07] max-lg:min-h-0 max-lg:flex-1 max-lg:gap-1.5 max-lg:bg-transparent max-lg:p-0 max-lg:ring-0">
+                <div className="grid grid-cols-5 gap-1 rounded-xl bg-[#f3f4ef] p-0.5 ring-1 ring-[#1c1c19]/[0.07] max-lg:min-h-0 max-lg:flex-1 max-lg:gap-1.5 max-lg:bg-transparent max-lg:p-0 max-lg:ring-0">
                   {DURATIONS.map((value) => {
                     const active = duration === value;
                     return (
@@ -1049,7 +1143,7 @@ export default function VideoGenerationPage() {
                         aria-pressed={active}
                         onClick={() => setDuration(value)}
                         className={cn(
-                          "zy-video-choice h-8 rounded-md text-xs font-medium hf-motion max-lg:h-full max-lg:min-h-0 max-lg:rounded-xl max-lg:text-sm",
+                          "zy-video-choice h-7 rounded-lg text-xs font-medium tabular-nums hf-motion max-lg:h-full max-lg:min-h-0 max-lg:rounded-xl max-lg:text-sm",
                           active
                             ? "bg-[#d1fe17] text-black"
                             : "text-[#55564f] hover:bg-[#1c1c19]/[0.05] hover:text-[#1c1c19] max-lg:bg-[#f3f4ef] max-lg:ring-1 max-lg:ring-[#1c1c19]/[0.08]",
@@ -1063,12 +1157,12 @@ export default function VideoGenerationPage() {
               </div>
 
               <div className="space-y-1 max-lg:flex max-lg:min-h-0 max-lg:flex-[3] max-lg:flex-col">
-                <Label className="text-xs font-medium uppercase tracking-wider text-[#6b6c66]">
+                <Label className="text-[11px] font-medium uppercase tracking-wider text-[#6b6c66] lg:text-xs">
                   {t.quality}
                 </Label>
                 <div
                   className={cn(
-                    "grid gap-1 rounded-xl bg-[#f3f4ef] p-1 ring-1 ring-[#1c1c19]/[0.07] max-lg:min-h-0 max-lg:flex-1 max-lg:gap-1.5 max-lg:bg-transparent max-lg:p-0 max-lg:ring-0",
+                    "grid gap-1 rounded-xl bg-[#f3f4ef] p-0.5 ring-1 ring-[#1c1c19]/[0.07] max-lg:min-h-0 max-lg:flex-1 max-lg:gap-1.5 max-lg:bg-transparent max-lg:p-0 max-lg:ring-0",
                     availableQualities.length === 3
                       ? "grid-cols-3"
                       : availableQualities.length === 2
@@ -1085,7 +1179,7 @@ export default function VideoGenerationPage() {
                         aria-pressed={active}
                         onClick={() => setQuality(value)}
                         className={cn(
-                          "zy-video-choice h-8 rounded-md text-xs font-medium hf-motion max-lg:h-full max-lg:min-h-0 max-lg:rounded-xl max-lg:text-base",
+                          "zy-video-choice h-7 rounded-lg text-xs font-medium tabular-nums hf-motion max-lg:h-full max-lg:min-h-0 max-lg:rounded-xl max-lg:text-base",
                           active
                             ? "bg-[#d1fe17] text-black"
                             : "text-[#55564f] hover:bg-[#1c1c19]/[0.05] hover:text-[#1c1c19] max-lg:bg-[#f3f4ef] max-lg:ring-1 max-lg:ring-[#1c1c19]/[0.08]",

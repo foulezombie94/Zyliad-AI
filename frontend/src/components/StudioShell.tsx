@@ -35,7 +35,7 @@ export function StudioShell({
       </Suspense>
       <div className="flex min-w-0 flex-1 flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:pl-0 lg:pr-0">
         <Suspense fallback={<div className="h-11 border-b border-white/[0.06] bg-[#0f1113]" />}>
-          <StudioTopBar credits={liveCredits} />
+          <StudioTopBar />
         </Suspense>
         <main id="studio-main" tabIndex={-1} key={pathname} className={`hf-fade min-h-0 flex-1 pb-[calc(4.75rem+env(safe-area-inset-bottom))] [@media(max-height:460px)]:pb-[calc(3.25rem+env(safe-area-inset-bottom))] lg:pb-0 ${lockScroll ? "overflow-hidden" : "overflow-auto"}`}>
           {children}

@@ -4025,3 +4025,471 @@ body:has(.zy-sb-foot) .zy-theme-toggle:not(.zy-theme-toggle-sidebar) {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
+
+/* Studio home — follows the app theme switcher (light = white, dark = charcoal). */
+.zy-home {
+  --home-canvas: #ffffff;
+  --home-ink: #0e1322;
+  --home-ink-soft: #2e3648;
+  --home-muted: #5a6378;
+  --home-faint: #6d768a;
+  --home-line: #e5e9f2;
+  --home-line-strong: #c7d2e8;
+  --home-surface-soft: #f5f7fc;
+  --home-surface-hover: #edf1fa;
+  --home-accent: #2563eb;
+  --home-accent-hover: #1d4ed8;
+  --home-accent-press: #1a3fc4;
+  --home-accent-ink: #ffffff;
+  --home-accent-soft: #eff4ff;
+  --home-accent-ink-soft: #1d4ed8;
+  --home-accent-line: rgba(37, 99, 235, 0.34);
+  --home-focus: #2563eb;
+  --home-focus-ring: rgba(37, 99, 235, 0.16);
+  --home-spark: #2563eb;
+  --home-wash-strong: rgba(37, 99, 235, 0.16);
+  --home-wash-soft: rgba(91, 140, 255, 0.11);
+  --home-selection: rgba(37, 99, 235, 0.2);
+  --home-composer-bg: #ffffff;
+  --home-composer-line: #e1e6f2;
+  --home-composer-hover-line: #cbd6ec;
+  --home-composer-shadow:
+    0 1px 2px rgba(14, 19, 34, 0.04),
+    0 14px 36px -18px rgba(29, 78, 216, 0.22);
+  --home-composer-focus-shadow:
+    0 1px 2px rgba(14, 19, 34, 0.04),
+    0 20px 44px -18px rgba(37, 99, 235, 0.32),
+    0 0 0 4px var(--home-focus-ring);
+  --home-tile: #f2f5fc;
+  --home-tile-hover: #e8eefb;
+  --home-tile-press: #dce5f8;
+  --home-tile-ink: #57627b;
+  --home-submit-off-bg: #edf0f8;
+  --home-submit-off-ink: #9aa4b9;
+  --home-submit-ready-shadow: 0 8px 20px -8px rgba(37, 99, 235, 0.65);
+  --home-danger: #c0262d;
+  --home-hero-ring: rgba(37, 99, 235, 0.34);
+  --home-hero-glow: rgba(37, 99, 235, 0.42);
+  background-color: var(--home-canvas);
+  color: var(--home-ink);
+  transition:
+    background-color 220ms ease-out,
+    color 220ms ease-out;
+}
+
+html.dark .zy-home {
+  --home-canvas: #0d1119;
+  --home-ink: #f3f5fa;
+  --home-ink-soft: #ccd4e4;
+  --home-muted: #98a2b8;
+  --home-faint: #767f95;
+  --home-line: rgba(255, 255, 255, 0.08);
+  --home-line-strong: rgba(255, 255, 255, 0.2);
+  --home-surface-soft: #111623;
+  --home-surface-hover: #182031;
+  --home-accent: #3b6dff;
+  --home-accent-hover: #5580ff;
+  --home-accent-press: #2f5cf0;
+  --home-accent-ink: #ffffff;
+  --home-accent-soft: rgba(59, 109, 255, 0.18);
+  --home-accent-ink-soft: #a9c1ff;
+  --home-accent-line: rgba(122, 162, 255, 0.5);
+  --home-focus: #7aa2ff;
+  --home-focus-ring: rgba(90, 138, 255, 0.24);
+  --home-spark: #7aa2ff;
+  --home-wash-strong: rgba(37, 99, 235, 0.3);
+  --home-wash-soft: rgba(91, 140, 255, 0.14);
+  --home-selection: rgba(109, 147, 255, 0.34);
+  --home-composer-bg: #111725;
+  --home-composer-line: rgba(255, 255, 255, 0.09);
+  --home-composer-hover-line: rgba(255, 255, 255, 0.17);
+  --home-composer-shadow: 0 28px 70px -30px rgba(0, 0, 0, 0.9);
+  --home-composer-focus-shadow:
+    0 28px 70px -30px rgba(0, 0, 0, 0.9),
+    0 0 0 4px var(--home-focus-ring);
+  --home-tile: rgba(255, 255, 255, 0.05);
+  --home-tile-hover: rgba(255, 255, 255, 0.09);
+  --home-tile-press: rgba(255, 255, 255, 0.13);
+  --home-tile-ink: #b9c2d6;
+  --home-submit-off-bg: rgba(255, 255, 255, 0.06);
+  --home-submit-off-ink: #707a90;
+  --home-submit-ready-shadow: 0 8px 22px -8px rgba(59, 109, 255, 0.75);
+  --home-danger: #ff8289;
+  --home-hero-ring: rgba(122, 162, 255, 0.42);
+  --home-hero-glow: rgba(59, 109, 255, 0.55);
+}
+
+.zy-home-aura {
+  background:
+    radial-gradient(46% 80% at 50% 0%, var(--home-wash-strong), transparent 72%),
+    radial-gradient(30% 62% at 82% 10%, var(--home-wash-soft), transparent 74%),
+    radial-gradient(28% 58% at 16% 6%, var(--home-wash-soft), transparent 74%);
+}
+
+.zy-home ::selection {
+  background: var(--home-selection);
+}
+
+.zy-home-ink {
+  color: var(--home-ink);
+}
+
+.zy-home-muted {
+  color: var(--home-muted);
+}
+
+.zy-home-spark {
+  color: var(--home-spark);
+}
+
+.zy-home-danger {
+  color: var(--home-danger);
+}
+
+.zy-home-focus:focus-visible {
+  outline: 2px solid var(--home-focus);
+  outline-offset: 2px;
+}
+
+.zy-home-hero-tile {
+  box-shadow:
+    0 0 0 1.5px var(--home-hero-ring),
+    0 10px 22px -10px var(--home-hero-glow);
+}
+
+.zy-home-composer {
+  background: var(--home-composer-bg);
+  border: 1px solid var(--home-composer-line);
+  box-shadow: var(--home-composer-shadow);
+  transition:
+    border-color 180ms ease-out,
+    box-shadow 200ms ease-out,
+    background-color 220ms ease-out;
+}
+
+.zy-home-composer:hover {
+  border-color: var(--home-composer-hover-line);
+}
+
+.zy-home-composer:focus-within {
+  border-color: color-mix(in srgb, var(--home-focus) 60%, var(--home-composer-line));
+  box-shadow: var(--home-composer-focus-shadow);
+}
+
+.zy-home-composer[data-dragging="true"] {
+  border-color: var(--home-focus);
+  border-style: dashed;
+}
+
+.zy-home-textarea {
+  color: var(--home-ink);
+  background: transparent;
+}
+
+.zy-home-textarea::placeholder {
+  color: var(--home-faint);
+}
+
+.zy-home-tile,
+.zy-home-chip {
+  background: var(--home-tile);
+  color: var(--home-tile-ink);
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+
+.zy-home-chip {
+  color: var(--home-ink-soft);
+}
+
+.zy-home-tile:hover,
+.zy-home-chip:hover {
+  background: var(--home-tile-hover);
+  color: var(--home-ink);
+}
+
+.zy-home-tile:active,
+.zy-home-chip:active {
+  background: var(--home-tile-press);
+}
+
+.zy-home-tile:hover {
+  color: var(--home-spark);
+}
+
+.zy-home-chip svg {
+  transition: transform 180ms ease-out;
+}
+
+.zy-home-chip[data-state="open"] {
+  background: var(--home-tile-hover);
+  color: var(--home-ink);
+}
+
+.zy-home-chip[data-state="open"] svg {
+  transform: rotate(180deg);
+}
+
+.zy-home-mode {
+  color: var(--home-ink-soft);
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+
+.zy-home-mode:hover {
+  background: var(--home-surface-soft);
+  color: var(--home-ink);
+}
+
+.zy-home-mode:active {
+  background: var(--home-tile-press);
+}
+
+.zy-home-mode[data-state="open"] {
+  background: var(--home-surface-hover);
+  color: var(--home-ink);
+}
+
+.zy-home-mode svg {
+  transition: transform 180ms ease-out;
+}
+
+.zy-home-mode[data-state="open"] svg {
+  transform: rotate(180deg);
+}
+
+.zy-home-preview {
+  background: var(--home-surface-soft);
+  box-shadow: inset 0 0 0 1px var(--home-line);
+}
+
+.zy-home-send {
+  background: var(--home-submit-off-bg);
+  color: var(--home-submit-off-ink);
+  transition:
+    background-color 180ms ease-out,
+    color 180ms ease-out,
+    box-shadow 200ms ease-out,
+    transform 180ms ease-out;
+}
+
+.zy-home-send[data-ready="true"] {
+  background: var(--home-accent);
+  color: var(--home-accent-ink);
+  box-shadow: var(--home-submit-ready-shadow);
+}
+
+.zy-home-send[data-ready="true"]:hover {
+  background: var(--home-accent-hover);
+}
+
+.zy-home-send[data-ready="true"]:active {
+  background: var(--home-accent-press);
+  box-shadow: none;
+  transform: scale(0.95);
+}
+
+.zy-home-send:disabled {
+  cursor: not-allowed;
+}
+
+.zy-home-media {
+  background: var(--home-surface-soft);
+  box-shadow: inset 0 0 0 1px var(--home-line);
+  transition: box-shadow 200ms ease-out;
+}
+
+.group:hover .zy-home-media,
+.group:focus-visible .zy-home-media {
+  box-shadow: inset 0 0 0 1px var(--home-line-strong);
+}
+
+.zy-home-panel {
+  background: var(--home-surface-soft);
+  box-shadow: inset 0 0 0 1px var(--home-line);
+  transition:
+    background-color 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.group:hover .zy-home-panel {
+  background: var(--home-surface-hover);
+  box-shadow: inset 0 0 0 1px var(--home-line-strong);
+}
+
+.group:active .zy-home-panel {
+  background: var(--home-tile-press);
+}
+
+.zy-home-idea {
+  background: var(--home-surface-soft);
+  color: var(--home-ink-soft);
+  box-shadow: inset 0 0 0 1px var(--home-line);
+  transition:
+    background-color 180ms ease-out,
+    color 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.zy-home-idea:hover {
+  background: var(--home-surface-hover);
+  color: var(--home-ink);
+  box-shadow: inset 0 0 0 1px var(--home-line-strong);
+}
+
+.zy-home-idea:active {
+  background: var(--home-tile-press);
+}
+
+.zy-home-idea[data-active="true"],
+.zy-home-idea[data-active="true"]:hover {
+  background: var(--home-accent-soft);
+  color: var(--home-accent-ink-soft);
+  box-shadow: inset 0 0 0 1px var(--home-accent-line);
+}
+
+.zy-home-idea[data-active="true"]:active {
+  background: var(--home-tile-press);
+}
+
+.zy-home-link {
+  color: var(--home-muted);
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+
+.zy-home-link:hover {
+  background: var(--home-surface-soft);
+  color: var(--home-ink);
+}
+
+.zy-home-link:active {
+  background: var(--home-tile-press);
+}
+
+.zy-home-generate {
+  background: var(--home-surface-soft);
+  color: var(--home-muted);
+  box-shadow: inset 0 0 0 1px var(--home-line);
+  transition:
+    background-color 180ms ease-out,
+    color 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.zy-home-generate:hover {
+  background: var(--home-surface-hover);
+  color: var(--home-ink);
+  box-shadow: inset 0 0 0 1px var(--home-line-strong);
+}
+
+.zy-home-generate:active {
+  background: var(--home-tile-press);
+}
+
+.zy-home-model-ring {
+  box-shadow: 0 0 0 1px var(--home-canvas);
+}
+
+.zy-home-status {
+  background: var(--home-tile);
+  color: var(--home-muted);
+}
+
+.zy-home-card-title {
+  color: var(--home-ink-soft);
+  transition: color 160ms ease-out;
+}
+
+.group:hover .zy-home-card-title,
+.group:focus-visible .zy-home-card-title {
+  color: var(--home-ink);
+}
+
+/* Mode menu is portaled under <body>, outside .zy-home, so it carries its own light/dark values. */
+.zy-home-menu {
+  background: #ffffff;
+  border: 1px solid #e5e9f2;
+  color: #0e1322;
+  box-shadow: 0 18px 44px -14px rgba(20, 36, 90, 0.24);
+}
+
+html.dark .zy-home-menu {
+  background: #121826;
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #e6eaf3;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.zy-home-menu-label {
+  color: #6d768a;
+}
+
+html.dark .zy-home-menu-label {
+  color: #8b94aa;
+}
+
+.zy-home-menu-item {
+  color: #2e3648;
+}
+
+.zy-home-menu-item[data-highlighted],
+.zy-home-menu-item:focus {
+  background: #f1f5ff;
+  color: #0e1322;
+}
+
+html.dark .zy-home-menu-item {
+  color: #dfe4ee;
+}
+
+html.dark .zy-home-menu-item[data-highlighted],
+html.dark .zy-home-menu-item:focus {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.zy-home-menu-title {
+  color: #0e1322;
+}
+
+html.dark .zy-home-menu-title {
+  color: #f3f5fa;
+}
+
+.zy-home-menu-hint {
+  color: #6d768a;
+}
+
+html.dark .zy-home-menu-hint {
+  color: #8b94aa;
+}
+
+.zy-home-menu-check {
+  color: #2563eb;
+}
+
+html.dark .zy-home-menu-check {
+  color: #7aa2ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zy-home,
+  .zy-home-composer,
+  .zy-home-tile,
+  .zy-home-chip,
+  .zy-home-chip svg,
+  .zy-home-mode,
+  .zy-home-mode svg,
+  .zy-home-send,
+  .zy-home-media,
+  .zy-home-panel,
+  .zy-home-idea,
+  .zy-home-link,
+  .zy-home-generate {
+    transition-duration: 0.01ms;
+  }
+}

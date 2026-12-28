@@ -2,10 +2,11 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
-import { useTheme } from "@/components/ThemeProvider";
+import { useResolvedColorMode, useTheme } from "@/components/ThemeProvider";
 
 export function ThemeToggle({ placement = "floating" }: { placement?: "floating" | "sidebar" }) {
-  const { mode, toggleMode } = useTheme();
+  const { toggleMode } = useTheme();
+  const mode = useResolvedColorMode();
   const { locale } = useLanguage();
   const nextMode = mode === "dark" ? "light" : "dark";
   const label =

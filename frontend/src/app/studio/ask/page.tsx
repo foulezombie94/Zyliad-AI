@@ -6,6 +6,7 @@ import { Sparkles } from "lucide-react";
 import { AskComposer, type AskAttachment, type AskModeId } from "@/components/AskComposer";
 import { CharacterCreateDialog, type CharacterDraft } from "@/components/CharacterCreateDialog";
 import { DEFAULT_PIPELINE, type PipelineSelection } from "@/lib/pipeline-models";
+import { HOME_DRAFT_MODES, takeHomeDraft, type HomeDraftMode } from "@/lib/homeDraft";
 import { readStoredTheme, type ThemeId } from "@/lib/themes";
 import type { Character } from "@/lib/types";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -43,6 +44,63 @@ type ChatMessage = {
   actions?: AskAction[];
 };
 
+type HandoffDraft = {
+  id: string;
+  text: string;
+  mode: AskModeId;
+  attachments: AskAttachment[];
+  autoSend: boolean;
+};
+
+function asHomeMode(value: string | null | undefined): HomeDraftMode | null {
+  return HOME_DRAFT_MODES.includes(value as HomeDraftMode) ? (value as HomeDraftMode) : null;
+}
+
+/** Read the prompt written by the studio home composer, or the query-string fallback. */
+function readHandoffDraft(): HandoffDraft | null {
+  const stored = takeHomeDraft();
+  const params = new URLSearchParams(window.location.search);
+  const wantsSend = params.get("send") === "1";
+  const queryText = (params.get("q") ?? "").trim();
+
+  if (stored && (stored.text.trim().length > 0 || stored.attachment)) {
+    const attachment = stored.attachment;
+    return {
+      id: crypto.randomUUID(),
+      text: stored.text || queryText,
+      mode: stored.mode,
+      attachments: attachment
+        ? [
+            {
+              id: attachment.id,
+              name: attachment.name,
+              type: attachment.type,
+              size: attachment.size,
+              base64: attachment.base64,
+              previewUrl: attachment.base64
+                ? attachment.base64.startsWith("data:")
+                  ? attachment.base64
+                  : `data:${attachment.type};base64,${attachment.base64}`
+                : undefined,
+            },
+          ]
+        : [],
+      autoSend: wantsSend,
+    };
+  }
+
+  if (queryText) {
+    return {
+      id: crypto.randomUUID(),
+      text: queryText,
+      mode: asHomeMode(params.get("mode")) ?? "auto",
+      attachments: [],
+      autoSend: wantsSend,
+    };
+  }
+  return null;
+}
+
 export default function AskZyliadPage() {
   const { locale, t } = useLanguage();
   const [input, setInput] = useState("");
@@ -52,8 +110,25 @@ export default function AskZyliadPage() {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [characterOpen, setCharacterOpen] = useState(false);
   const [characterMode, setCharacterMode] = useState<"full" | "simple">("full");
+  const [handoff, setHandoff] = useState<HandoffDraft | null>(null);
+  const bootedRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (bootedRef.current) return;
+    bootedRef.current = true;
+    const draft = readHandoffDraft();
+    if (window.location.search) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    if (!draft) return;
+    // Apply once the hydration commit is done so the server HTML stays untouched.
+    queueMicrotask(() => {
+      setHandoff(draft);
+      setInput(draft.text);
+    });
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -318,6 +393,7 @@ export default function AskZyliadPage() {
 
       <div className="shrink-0 border-t border-[#1c1c19]/[0.06] bg-[#ffffff] px-3 py-2.5 sm:px-4 sm:py-4 md:px-6 [@media(max-height:460px)]:py-1.5">
         <AskComposer
+          key={handoff?.id ?? "ask"}
           value={input}
           onChange={setInput}
           onSend={(payload) => void send(payload)}
@@ -328,6 +404,9 @@ export default function AskZyliadPage() {
           }}
           loading={loading}
           suggestions={messages.length > 0 ? suggestions : []}
+          initialMode={handoff?.mode}
+          initialAttachments={handoff?.attachments}
+          autoSend={handoff?.autoSend ?? false}
         />
       </div>
 

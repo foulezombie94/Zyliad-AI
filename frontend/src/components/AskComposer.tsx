@@ -107,6 +107,9 @@ export function AskComposer({
   onOpenCharacterDialog,
   loading,
   suggestions,
+  initialMode,
+  initialAttachments,
+  autoSend = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -121,18 +124,27 @@ export function AskComposer({
   onOpenCharacterDialog?: (mode: "full" | "simple") => void;
   loading: boolean;
   suggestions: string[];
+  /** Mode handed over by the studio home composer. */
+  initialMode?: AskModeId;
+  /** Attachments handed over by the studio home composer. */
+  initialAttachments?: AskAttachment[];
+  /** Send the handed-over prompt as soon as the pipeline is resolved. */
+  autoSend?: boolean;
 }) {
   const { locale, t } = useLanguage();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const autoSentRef = useRef(false);
   const [pipeline, setPipeline] = useState<PipelineSelection>(DEFAULT_PIPELINE);
-  const [mode, setMode] = useState<AskModeId>("auto");
-  const [attachments, setAttachments] = useState<AskAttachment[]>([]);
-  const [theme, setTheme] = useState<ThemeId>("realistic");
+  const [pipelineReady, setPipelineReady] = useState(false);
+  const [mode, setMode] = useState<AskModeId>(initialMode ?? "auto");
+  const [attachments, setAttachments] = useState<AskAttachment[]>(initialAttachments ?? []);
+  const [theme, setTheme] = useState<ThemeId>(() =>
+    typeof window === "undefined" ? "realistic" : readStoredTheme(),
+  );
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
-    setTheme(readStoredTheme());
     const storedStrategy = readStoredStrategy();
     apiWhenReady<MeResponse>("/v1/me")
       .then((profile) => {
@@ -145,8 +157,22 @@ export function AskComposer({
       .catch(() => {
         if (storedStrategy === "manual") setPipeline(readStoredPipeline());
         else setPipeline(resolveAutoPipeline(storedStrategy, null));
-      });
+      })
+      .finally(() => setPipelineReady(true));
   }, []);
+
+  // Hand-off from the studio home composer: send once mode, attachment and pipeline are ready.
+  useEffect(() => {
+    if (!autoSend || !pipelineReady || autoSentRef.current) return;
+    if (!value.trim() && attachments.length === 0) return;
+    autoSentRef.current = true;
+    onSend({ text: value, pipeline, mode, attachments, theme });
+    // Clear the handed-over context once the request has been sent.
+    queueMicrotask(() => {
+      setAttachments([]);
+      setMode("auto");
+    });
+  }, [autoSend, pipelineReady, value, attachments, mode, pipeline, theme, onSend]);
 
   useEffect(() => {
     const field = inputRef.current;

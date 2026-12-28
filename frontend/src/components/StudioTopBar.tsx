@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Coins, PanelLeft } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { categoryTitle, mainCategories } from "@/lib/categories";
 
-export function StudioTopBar({ credits }: { credits?: number }) {
+export function StudioTopBar() {
   const pathname = usePathname();
   const { locale, t } = useLanguage();
   const [collapsed, setCollapsed] = useState(false);
@@ -69,15 +69,6 @@ export function StudioTopBar({ credits }: { credits?: number }) {
           Studio / <span className="text-[#d4d4d4]">{title}</span>
         </p>
       </div>
-      <Link
-        href="/studio/credits"
-        aria-label={`${credits ?? "—"} ${t.seriesCreditsUnit}`}
-        title={locale === "fr" ? "Ouvrir les crédits" : "Open credits"}
-        className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[12px] text-[#d4d4d4] hover:bg-white/[0.055]"
-      >
-        <Coins size={13} strokeWidth={2} className="text-[#d1fe17]" />
-        {credits ?? "—"} {t.seriesCreditsUnit}
-      </Link>
     </header>
   );
 }
