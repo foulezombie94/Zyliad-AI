@@ -12,50 +12,48 @@ struct SidebarView: View {
     var onSelectChat: (ChatItem) -> Void
 
     var body: some View {
-        ZStack(alignment: .top) {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 22) {
-                        navRow(icon: { AutomationsIcon() }, title: "Automatisations")
-                        navRow(icon: {
-                            Image(systemName: "folder")
-                                .font(.system(size: 22, weight: .regular))
-                                .foregroundStyle(Palette.sidebarInk)
-                                .frame(width: 28, height: 28)
-                        }, title: "Projets")
-                    }
-                    .padding(.top, 28)
-                    .padding(.horizontal, 22)
-
-                    VStack(spacing: 6) {
-                        ForEach(SampleData.bots) { bot in
-                            botRow(bot)
-                        }
-                    }
-                    .padding(.top, 22)
-                    .padding(.horizontal, 12)
-
-                    VStack(alignment: .leading, spacing: 22) {
-                        ForEach(filteredChats) { chat in
-                            Button {
-                                onSelectChat(chat)
-                            } label: {
-                                Text(chat.title)
-                                    .font(.system(size: 20, weight: .regular))
-                                    .foregroundStyle(Palette.sidebarInk)
-                                    .lineLimit(1)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 22)
-                    .padding(.top, 26)
-                    .padding(.bottom, 120)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 22) {
+                    navRow(icon: { AutomationsIcon() }, title: "Automatisations")
+                    navRow(icon: {
+                        Image(systemName: "folder")
+                            .font(.system(size: 22, weight: .regular))
+                            .foregroundStyle(Palette.sidebarInk)
+                            .frame(width: 28, height: 28)
+                    }, title: "Projets")
                 }
-                .padding(.top, 72)
-            }
+                .padding(.top, 20)
+                .padding(.horizontal, 22)
 
+                VStack(spacing: 6) {
+                    ForEach(SampleData.bots) { bot in
+                        botRow(bot)
+                    }
+                }
+                .padding(.top, 22)
+                .padding(.horizontal, 12)
+
+                VStack(alignment: .leading, spacing: 22) {
+                    ForEach(filteredChats) { chat in
+                        Button {
+                            onSelectChat(chat)
+                        } label: {
+                            Text(chat.title)
+                                .font(.system(size: 20, weight: .regular))
+                                .foregroundStyle(Palette.sidebarInk)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 26)
+                .padding(.bottom, 120)
+            }
+        }
+        .safeAreaBar(edge: .top) {
             header
         }
         .safeAreaInset(edge: .bottom) {
@@ -65,31 +63,22 @@ struct SidebarView: View {
     }
 
     private var header: some View {
-        GlassEffectContainer(spacing: 18) {
+        GlassEffectContainer(spacing: 16) {
             HStack(alignment: .center, spacing: 12) {
                 searchControl
                 Spacer(minLength: 8)
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Palette.sidebarInk)
-                        .frame(width: 52, height: 52)
                 }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
                 .accessibilityLabel("Fermer le menu")
             }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 8)
         }
-        .padding(.top, 8)
-        .padding(.horizontal, 18)
-        .padding(.bottom, 10)
-        .background(
-            LinearGradient(
-                colors: [Palette.sidebarBackground, Palette.sidebarBackground.opacity(0)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        )
     }
 
     private var filteredChats: [ChatItem] {
@@ -104,14 +93,12 @@ struct SidebarView: View {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(Palette.sidebarInk)
                 TextField("Rechercher", text: $query)
                     .font(.system(size: 17))
-                    .foregroundStyle(Palette.sidebarInk)
                     .focused($searchFocused)
                     .submitLabel(.search)
                 Button {
-                    withAnimation(.snappy(duration: 0.28)) {
+                    withAnimation(.snappy) {
                         searching = false
                         query = ""
                         searchFocused = false
@@ -119,29 +106,28 @@ struct SidebarView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 16))
-                        .foregroundStyle(Palette.sidebarMuted)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Effacer la recherche")
             }
             .padding(.horizontal, 16)
-            .frame(height: 52)
+            .padding(.vertical, 12)
             .glassEffect(.regular.interactive(), in: .capsule)
             .glassEffectID("search", in: glassNamespace)
+            .glassEffectTransition(.matchedGeometry)
         } else {
             Button {
-                withAnimation(.snappy(duration: 0.28)) {
+                withAnimation(.snappy) {
                     searching = true
                 }
                 searchFocused = true
             } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(Palette.sidebarInk)
-                    .frame(width: 52, height: 52)
+                    .font(.system(size: 18, weight: .medium))
             }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .controlSize(.large)
             .glassEffectID("search", in: glassNamespace)
             .accessibilityLabel("Rechercher")
         }

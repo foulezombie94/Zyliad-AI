@@ -16,4 +16,4 @@ Puis lancer le schéma `Ask` sur un simulateur iPhone.
 
 Le menu s’ouvre avec l’icône en haut à gauche. Il se ferme avec le bouton X, un toucher sur la bande de droite, ou un balayage vers la gauche.
 
-La recherche en haut du menu utilise le composant Liquid Glass d’iOS 26.
+La recherche en haut du menu suit la documentation Liquid Glass d’Apple : `safeAreaBar`, `GlassEffectContainer`, `.buttonStyle(.glass)` et `glassEffect(.regular.interactive())`.
