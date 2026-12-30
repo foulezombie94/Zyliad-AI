@@ -38,6 +38,7 @@ import { fileToBase64 } from "@/lib/file";
 import type { MeResponse } from "@/lib/types";
 import {
   DEFAULT_PIPELINE,
+  PIPELINE_MODELS,
   pipelineModel,
   readStoredPipeline,
   readStoredStrategy,
@@ -109,6 +110,7 @@ export function AskComposer({
   suggestions,
   initialMode,
   initialAttachments,
+  initialVideoModel,
   autoSend = false,
 }: {
   value: string;
@@ -128,6 +130,8 @@ export function AskComposer({
   initialMode?: AskModeId;
   /** Attachments handed over by the studio home composer. */
   initialAttachments?: AskAttachment[];
+  /** Video model handed over by the studio home composer. */
+  initialVideoModel?: string;
   /** Send the handed-over prompt as soon as the pipeline is resolved. */
   autoSend?: boolean;
 }) {
@@ -146,20 +150,26 @@ export function AskComposer({
 
   useEffect(() => {
     const storedStrategy = readStoredStrategy();
+    const applyHomeVideo = (selection: PipelineSelection): PipelineSelection => {
+      if (initialVideoModel && PIPELINE_MODELS.video.some((item) => item.id === initialVideoModel)) {
+        return { ...selection, video: initialVideoModel };
+      }
+      return selection;
+    };
     apiWhenReady<MeResponse>("/v1/me")
       .then((profile) => {
         if (storedStrategy === "manual") {
-          setPipeline(readStoredPipeline());
+          setPipeline(applyHomeVideo(readStoredPipeline()));
         } else {
-          setPipeline(resolveAutoPipeline(storedStrategy, profile.credits));
+          setPipeline(applyHomeVideo(resolveAutoPipeline(storedStrategy, profile.credits)));
         }
       })
       .catch(() => {
-        if (storedStrategy === "manual") setPipeline(readStoredPipeline());
-        else setPipeline(resolveAutoPipeline(storedStrategy, null));
+        if (storedStrategy === "manual") setPipeline(applyHomeVideo(readStoredPipeline()));
+        else setPipeline(applyHomeVideo(resolveAutoPipeline(storedStrategy, null)));
       })
       .finally(() => setPipelineReady(true));
-  }, []);
+  }, [initialVideoModel]);
 
   // Hand-off from the studio home composer: send once mode, attachment and pipeline are ready.
   useEffect(() => {

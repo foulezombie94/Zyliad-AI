@@ -11,13 +11,15 @@ export type HomeDraftAttachment = {
 export type HomeDraft = {
   text: string;
   mode: HomeDraftMode;
+  model?: string;
+  projectId?: string | null;
   attachment?: HomeDraftAttachment | null;
 };
 
 export const HOME_DRAFT_KEY = "zyliad-home-draft";
 export const HOME_DRAFT_MODES: HomeDraftMode[] = ["auto", "story", "production", "edit", "content"];
 
-/** Hand a prompt composed on the studio home over to the Ask Zyliad chat. */
+/** Hand a prompt composed on the studio home over to the agent or the editor. */
 export function writeHomeDraft(draft: HomeDraft): boolean {
   if (typeof window === "undefined") return false;
   try {
@@ -57,7 +59,13 @@ export function takeHomeDraft(): HomeDraft | null {
         base64: rawAttachment.base64,
       };
     }
-    return { text: parsed.text, mode, attachment };
+    return {
+      text: parsed.text,
+      mode,
+      model: typeof parsed.model === "string" ? parsed.model : undefined,
+      projectId: typeof parsed.projectId === "string" ? parsed.projectId : null,
+      attachment,
+    };
   } catch {
     return null;
   }

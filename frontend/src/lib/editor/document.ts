@@ -1,6 +1,6 @@
-import { DEFAULT_STYLE } from "@/lib/editor/defaults";
+import { DEFAULT_STYLE, defaultContext } from "@/lib/editor/defaults";
 import { clampClipStart } from "@/lib/editor/timeline";
-import type { EditorDoc, SubtitleStyle, TimelineClip } from "@/lib/editor/types";
+import type { EditorDoc, ProjectContext, SubtitleStyle, TimelineClip } from "@/lib/editor/types";
 
 const EDITOR_DRAFT_PREFIX = "zyliad-editor:";
 const ALLOWED_FONTS = new Set(["Arial", "Georgia", "Verdana", "Impact"]);
@@ -24,6 +24,19 @@ function finiteNumber(value: unknown, fallback: number) {
 
 function safeColor(value: unknown, fallback: string) {
   return typeof value === "string" && HEX_COLOR.test(value) ? value : fallback;
+}
+
+function safeText(value: unknown, fallback: string, max: number) {
+  return typeof value === "string" ? value.slice(0, max) : fallback;
+}
+
+export function sanitizeContext(context: ProjectContext | undefined): ProjectContext {
+  const fallback = defaultContext(false);
+  return {
+    tone: safeText(context?.tone, fallback.tone, 160),
+    brandRules: safeText(context?.brandRules, fallback.brandRules, 1200),
+    constraints: safeText(context?.constraints, fallback.constraints, 800),
+  };
 }
 
 export function sanitizeSubtitleStyle(style: SubtitleStyle | undefined): SubtitleStyle {
@@ -62,6 +75,7 @@ function sanitizeClip(clip: TimelineClip): TimelineClip {
 export function sanitizeLoadedDoc(doc: EditorDoc): EditorDoc {
   return {
     ...doc,
+    context: sanitizeContext(doc.context),
     assets: (doc.assets ?? []).map((asset) => ({
       ...asset,
       url: persistableUrl(),

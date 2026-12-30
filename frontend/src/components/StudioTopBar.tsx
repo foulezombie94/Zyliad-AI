@@ -39,8 +39,10 @@ export function StudioTopBar() {
           ? t.settings
           : pathname.startsWith("/studio/projects/")
           ? t.film
-          : pathname.startsWith("/studio/ask")
-            ? t.askTitle
+          : pathname.startsWith("/studio/create") || pathname.startsWith("/studio/agent")
+            ? locale === "en"
+              ? "Create"
+              : "Créer"
           : category
             ? categoryTitle(category, locale)
             : t.studio;

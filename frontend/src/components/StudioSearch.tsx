@@ -18,7 +18,6 @@ import {
   House,
   Search,
   Settings2,
-  Sparkles,
 } from "lucide-react";
 import {
   Dialog,
@@ -89,14 +88,6 @@ export function StudioSearch({
         hint: t.creditsHint,
         group: t.navigation,
         icon: Coins,
-        tone: "lime",
-      },
-      {
-        href: "/studio/ask",
-        title: t.askTitle,
-        hint: t.askLead,
-        group: t.navigation,
-        icon: Sparkles,
         tone: "lime",
       },
       {

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Lora } from "next/font/google";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { LocaleShell } from "@/components/LocaleShell";
@@ -18,6 +18,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const lora = Lora({
+  variable: "--font-lora",
+  subsets: ["latin"],
+});
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -32,11 +37,11 @@ export const metadata: Metadata = {
     ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
     : new URL("http://localhost:3000"),
   title: {
-    default: "Générateur de vidéos IA pour TikTok, Reels et Shorts | Zyliad",
+    default: "Créez des vidéos IA pour TikTok, Reels et Shorts | Zyliad",
     template: "%s · Zyliad AI",
   },
   description:
-    "Zyliad est un studio IA qui transforme un prompt en vidéo finie en 5 minutes : scripts, images, personnages, montage et sous-titres.",
+    "Zyliad est un studio de création vidéo IA qui transforme une idée ou un prompt en vidéo complète : scénario, personnages, scènes, montage et sous-titres, réunis au même endroit.",
   applicationName: "Zyliad AI",
   authors: [{ name: "Zyliad AI" }],
   creator: "Zyliad AI",
@@ -52,7 +57,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang={locale}
       suppressHydrationWarning
       data-theme="dark"
-      className={`dark h-full antialiased ${geist.variable} ${geistMono.variable}`}
+      className={`dark h-full antialiased ${geist.variable} ${geistMono.variable} ${lora.variable}`}
     >
       <body className="min-h-full flex flex-col bg-background font-sans text-foreground">
         <ThemeProvider>

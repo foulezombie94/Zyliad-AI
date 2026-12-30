@@ -60,6 +60,13 @@ export type Track = {
   clips: TimelineClip[];
 };
 
+/** Persistent project context handed to the assistant on every command. */
+export type ProjectContext = {
+  tone: string;
+  brandRules: string;
+  constraints: string;
+};
+
 export type EditorDoc = {
   version: 1;
   title: string;
@@ -68,19 +75,26 @@ export type EditorDoc = {
   ratio: Ratio;
   resolution: Resolution;
   fps: Fps;
+  context: ProjectContext;
   assets: MediaAsset[];
   tracks: Track[];
 };
 
+export type HistoryEntry = {
+  label: string;
+  doc: EditorDoc;
+  at: number;
+};
+
 export type HistoryState = {
-  past: EditorDoc[];
+  past: HistoryEntry[];
   present: EditorDoc;
-  future: EditorDoc[];
+  future: HistoryEntry[];
 };
 
 export type SaveState = "saved" | "saving" | "dirty";
-export type MobilePane = "media" | "preview" | "props";
-export type AssetTab = "media" | "audio" | "subs" | "fx";
+export type MobilePane = "media" | "preview" | "props" | "ai";
+export type AssetFilter = "all" | "video" | "audio" | "image" | "text";
 export type ExportJob = {
   job_id: string;
   status: string;

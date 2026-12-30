@@ -29,7 +29,8 @@ import { ThemePicker } from "@/components/ThemePicker";
 import { readStoredTheme, storeTheme, themeById, type ThemeId } from "@/lib/themes";
 import { api } from "@/lib/api";
 import { blobToDataUrl, clearCustomMusic, readCustomMusic } from "@/lib/musicStore";
-import { readVideoPhotoRaw } from "@/lib/videoPhoto";
+import { takeHomeDraft } from "@/lib/homeDraft";
+import { readVideoPhotoRaw, writeVideoPhotoRaw } from "@/lib/videoPhoto";
 import type { Generation, Project } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +72,7 @@ function ProductionForm() {
     .map((item) => item.trim())
     .filter(Boolean);
   const imageModel = search.get("image_model");
-  const videoModel = search.get("model");
+  const [videoModel, setVideoModel] = useState(search.get("model"));
   const musicEnabled = search.get("music") !== "0";
   const fromFullVideo = search.get("mode") === "full";
   const fromSimpleVideo = search.get("mode") === "simple";
@@ -84,8 +85,30 @@ function ProductionForm() {
   }, [search]);
 
   useEffect(() => {
+    const draft = takeHomeDraft();
+    if (!draft) return;
+    if (draft.text.trim()) setPrompt(draft.text);
+    if (draft.model) setVideoModel(draft.model);
+    const attachment = draft.attachment;
+    if (!attachment?.base64) return;
+    const raw = JSON.stringify({
+      base64: attachment.base64,
+      mime: attachment.type,
+      name: attachment.name,
+    });
+    void writeVideoPhotoRaw(raw)
+      .then(() => {
+        setReferencePhoto(
+          attachment.base64!.startsWith("data:")
+            ? attachment.base64!
+            : `data:${attachment.type || "image/jpeg"};base64,${attachment.base64}`,
+        );
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     if (search.get("photo") !== "1") {
-      setReferencePhoto(null);
       return;
     }
     void readVideoPhotoRaw()

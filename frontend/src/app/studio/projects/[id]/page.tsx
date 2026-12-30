@@ -1,9 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
+import {
+  DeleteProjectDialog,
+  PROJECT_DIALOG_COPY,
+  RenameProjectDialog,
+} from "@/components/ProjectDialogs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -24,8 +30,12 @@ export default function ProjectPage() {
 
 function ProjectView() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const search = useSearchParams();
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
+  const dialogCopy = PROJECT_DIALOG_COPY[locale === "en" ? "en" : "fr"];
+  const [renaming, setRenaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [project, setProject] = useState<Project | null>(null);
   const [generation, setGeneration] = useState<Generation | null>(null);
   const [progress, setProgress] = useState<ProgressEvent | null>(null);
@@ -180,6 +190,39 @@ function ProjectView() {
   }
 
   return (
+    <div className="zy-home min-h-full">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--home-line)] px-4 py-3 md:px-6">
+        <div className="min-w-0">
+          <Link href="/studio/projects" className="zy-home-muted zy-home-focus text-[13px]">
+            {locale === "en" ? "All projects" : "Tous les projets"}
+          </Link>
+          <h1 className="zy-home-ink mt-1 truncate text-[20px] leading-7 font-semibold">
+            {project?.title ?? t.film}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/studio/edit?project=${params.id}`}
+            className="zy-home-focus inline-flex h-9 items-center rounded-xl px-3 text-[13px] font-medium text-[var(--home-ink)]"
+          >
+            {locale === "en" ? "Open editor" : "Ouvrir le montage"}
+          </Link>
+          <button
+            type="button"
+            onClick={() => setRenaming(true)}
+            className="zy-home-focus inline-flex h-9 items-center rounded-xl px-3 text-[13px] font-medium text-[var(--home-ink)]"
+          >
+            {locale === "en" ? "Rename" : "Renommer"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleting(true)}
+            className="zy-home-focus inline-flex h-9 items-center rounded-xl px-3 text-[13px] font-medium text-[var(--home-danger)]"
+          >
+            {locale === "en" ? "Delete" : "Supprimer"}
+          </button>
+        </div>
+      </div>
     <div className="grid min-h-full lg:grid-cols-[320px_1fr]">
       <aside className="border-r border-[#1c1c19]/[0.06] bg-[#f8f9f4] p-4">
         <div className="text-[11px] uppercase tracking-wider text-[#6b6c66]">
@@ -290,6 +333,19 @@ function ProjectView() {
           ))}
         </div>
       </section>
+    </div>
+      <RenameProjectDialog
+        project={renaming ? project : null}
+        copy={dialogCopy}
+        onClose={() => setRenaming(false)}
+        onRenamed={setProject}
+      />
+      <DeleteProjectDialog
+        project={deleting ? project : null}
+        copy={dialogCopy}
+        onClose={() => setDeleting(false)}
+        onDeleted={() => router.push("/studio/projects")}
+      />
     </div>
   );
 }

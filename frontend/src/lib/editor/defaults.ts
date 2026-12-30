@@ -1,4 +1,4 @@
-import type { EditorDoc, SubtitleStyle, TimelineClip, Track } from "@/lib/editor/types";
+import type { EditorDoc, ProjectContext, SubtitleStyle, TimelineClip, Track } from "@/lib/editor/types";
 
 export const DEFAULT_STYLE: SubtitleStyle = {
   font: "Arial",
@@ -10,11 +10,23 @@ export const DEFAULT_STYLE: SubtitleStyle = {
 };
 
 export const AUDIO_ACCEPT = ".mp3,.wav,.m4a,.aac,.ogg,audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg";
-export const MEDIA_ACCEPT = "video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp,.mp4,.webm,.mov,.jpg,.jpeg,.png,.webp";
+export const MEDIA_ACCEPT =
+  "video/mp4,video/webm,image/jpeg,image/png,image/webp,audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/ogg,.mp4,.webm,.jpg,.jpeg,.png,.webp,.mp3,.wav,.m4a,.aac,.ogg";
 export const AUDIO_MAX_BYTES = 15 * 1024 * 1024;
+export const MAX_TRACKS = 8;
 
 export function uid(prefix = "id") {
   return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export function defaultContext(isEn: boolean): ProjectContext {
+  return {
+    tone: isEn ? "Direct, warm, no jargon" : "Direct, chaleureux, sans jargon",
+    brandRules: "",
+    constraints: isEn
+      ? "Subtitles: 2 lines max, 42 characters per line. Hook within the first 2 seconds."
+      : "Sous-titres : 2 lignes max, 42 caractères par ligne. Accroche dans les 2 premières secondes.",
+  };
 }
 
 export function defaultClip(partial: Partial<TimelineClip> = {}): TimelineClip {
@@ -62,6 +74,7 @@ export function emptyDoc(isEn: boolean): EditorDoc {
     ratio: "9:16",
     resolution: "1080p",
     fps: 30,
+    context: defaultContext(isEn),
     assets: [],
     tracks: defaultTracks(isEn),
   };

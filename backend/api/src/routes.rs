@@ -20,7 +20,8 @@ use zyliad_core::credits::{current_balance, refund_reservation, reserve};
 use zyliad_core::error::AppError;
 use zyliad_core::models::{
     Asset, CreateProjectRequest, CreditEntry, Generation, MeResponse, Notification,
-    PatchShotRequest, Profile, Project, ProviderJob, StoryPreviewRequest, Workspace,
+    PatchProjectRequest, PatchShotRequest, Profile, Project, ProviderJob, StoryPreviewRequest,
+    Workspace,
 };
 use zyliad_core::moderation::validate_prompt;
 use zyliad_core::supabase::{eq, order_desc, select_all};
@@ -44,7 +45,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/health", get(|| async { "ok" }))
         .route("/v1/me", get(me))
         .route("/v1/projects", get(list_projects).post(create_project))
-        .route("/v1/projects/{id}", get(get_project))
+        .route(
+            "/v1/projects/{id}",
+            get(get_project).patch(patch_project).delete(delete_project),
+        )
         .route("/v1/projects/{id}/generate", post(generate))
         .route("/v1/projects/{id}/generations", get(list_generations))
         .route("/v1/generations/{id}", get(get_generation))
@@ -240,6 +244,76 @@ async fn get_project(
     rows.into_iter()
         .next()
         .map(Json)
+        .ok_or_else(|| AppError::NotFound("Projet introuvable".into()).into())
+}
+
+async fn patch_project(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(body): Json<PatchProjectRequest>,
+) -> Result<Json<Project>, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    let current = load_project_row(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, current.workspace_id).await?;
+    let title = body
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| AppError::BadRequest("Le nom du projet est requis.".into()))?;
+    if title.chars().count() > 80 {
+        return Err(AppError::BadRequest("Le nom du projet est trop long.".into()).into());
+    }
+    let rows: Vec<Project> = state
+        .supabase
+        .update(
+            &token,
+            "projects",
+            &eq("id", id),
+            json!({
+                "title": title,
+                "updated_at": chrono::Utc::now()
+            }),
+        )
+        .await?;
+    rows.into_iter()
+        .next()
+        .map(Json)
+        .ok_or_else(|| AppError::NotFound("Projet introuvable".into()).into())
+}
+
+async fn delete_project(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let (token, user) = auth(&state, &headers).await?;
+    let current = load_project_row(&state, &token, id).await?;
+    require_workspace_editor(&state, &token, user.id, current.workspace_id).await?;
+    let writer = write_token(&state, &token);
+    let _: Vec<Project> = state
+        .supabase
+        .delete(writer, "projects", &eq("id", id))
+        .await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn load_project_row(
+    state: &AppState,
+    token: &str,
+    id: Uuid,
+) -> Result<Project, ApiError> {
+    let rows: Vec<Project> = state
+        .supabase
+        .select(
+            token,
+            "projects",
+            &format!("{}&{}", select_all(), eq("id", id)),
+        )
+        .await?;
+    rows.into_iter()
+        .next()
         .ok_or_else(|| AppError::NotFound("Projet introuvable".into()).into())
 }
 

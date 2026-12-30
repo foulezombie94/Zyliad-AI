@@ -60,7 +60,7 @@ export async function updateSession(request: NextRequest) {
     // Dummy CI credentials or a transient auth outage must not take down public pages.
     claims = undefined;
   }
-  const authenticated = true; // TEMP-PREVIEW-BYPASS
+  const authenticated = Boolean(claims) && claims?.is_anonymous !== true;
   const path = request.nextUrl.pathname;
   const isPrivate = path === "/studio" || path.startsWith("/studio/");
   const cookieLocale = request.cookies.get(LOCALE_KEY)?.value ?? null;

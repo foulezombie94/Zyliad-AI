@@ -5,12 +5,11 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Coins,
-  Film,
   House,
+  Clapperboard,
   LayoutGrid,
   Library,
   Settings2,
-  Sparkles,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { StudioGlyph } from "@/components/StudioGlyph";
@@ -33,8 +32,8 @@ export function MobileStudioNav({ credits }: { credits?: number }) {
   const isHome = pathname === "/studio";
   const isSeries = pathname.startsWith("/studio/series");
   const isVideo = pathname.startsWith("/studio/video");
-  const isAsk = pathname.startsWith("/studio/ask");
-  const isMoreActive = !isHome && !isSeries && !isVideo && !isAsk;
+  const isEdit = pathname.startsWith("/studio/edit");
+  const isMoreActive = !isHome && !isSeries && !isVideo && !isEdit;
 
   const primaryItems = [
     {
@@ -50,16 +49,10 @@ export function MobileStudioNav({ credits }: { credits?: number }) {
       active: isSeries,
     },
     {
-      href: "/studio/video",
-      label: locale === "en" ? "Video" : "Vidéo",
-      icon: Film,
-      active: isVideo,
-    },
-    {
-      href: "/studio/ask",
-      label: "Ask AI",
-      icon: Sparkles,
-      active: isAsk,
+      href: "/studio/edit",
+      label: locale === "en" ? "Edit" : "Montage",
+      icon: Clapperboard,
+      active: isEdit,
     },
   ];
 
@@ -69,7 +62,7 @@ export function MobileStudioNav({ credits }: { credits?: number }) {
         aria-label={locale === "en" ? "Mobile navigation" : "Navigation mobile"}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#111316]/95 pt-1.5 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl [@media(max-height:460px)]:pt-1 [@media(max-height:460px)]:pb-[max(0.25rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-5 items-center gap-1">
+        <div className="grid grid-cols-4 items-center gap-1">
           {primaryItems.map((item) => {
             const Icon = item.icon;
             return (

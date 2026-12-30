@@ -16,7 +16,12 @@ export function StudioShell({
 }) {
   const pathname = usePathname();
   const { t } = useLanguage();
-  const lockScroll = pathname === "/studio/video" || pathname === "/studio/edit";
+  const isCreate = pathname === "/studio/create" || pathname === "/studio/agent";
+  const lockScroll =
+    pathname === "/studio/video" || pathname === "/studio/edit" || isCreate;
+  const hideTopBar = pathname === "/studio/edit" || isCreate;
+  const hideSidebar = isCreate || pathname === "/studio/edit";
+  const hideMobileNav = isCreate || pathname === "/studio/edit";
   const [liveCredits, setLiveCredits] = useState<number | undefined>(credits);
   const handleCredits = useCallback((value: number) => {
     setLiveCredits(value);
@@ -30,20 +35,31 @@ export function StudioShell({
       >
         {t.skipToContent}
       </a>
-      <Suspense fallback={<div className="hidden w-[288px] shrink-0 border-r border-[#ecede8] bg-[#f8f9f4] lg:block" />}>
-        <ZyliadSidebar credits={liveCredits} onCredits={handleCredits} />
-      </Suspense>
-      <div className="flex min-w-0 flex-1 flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:pl-0 lg:pr-0">
-        <Suspense fallback={<div className="h-11 border-b border-white/[0.06] bg-[#0f1113]" />}>
-          <StudioTopBar />
+      {hideSidebar ? null : (
+        <Suspense fallback={<div className="hidden w-[288px] shrink-0 border-r border-[#ecede8] bg-[#f8f9f4] lg:block" />}>
+          <ZyliadSidebar credits={liveCredits} onCredits={handleCredits} />
         </Suspense>
-        <main id="studio-main" tabIndex={-1} key={pathname} className={`hf-fade min-h-0 flex-1 pb-[calc(4.75rem+env(safe-area-inset-bottom))] [@media(max-height:460px)]:pb-[calc(3.25rem+env(safe-area-inset-bottom))] lg:pb-0 ${lockScroll ? "overflow-hidden" : "overflow-auto"}`}>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:pl-0 lg:pr-0">
+        {hideTopBar ? null : (
+          <Suspense fallback={<div className="h-11 border-b border-white/[0.06] bg-[#0f1113]" />}>
+            <StudioTopBar />
+          </Suspense>
+        )}
+        <main
+          id="studio-main"
+          tabIndex={-1}
+          key={pathname}
+          className={`hf-fade min-h-0 flex-1 ${hideMobileNav ? "pb-0" : "pb-[calc(4.75rem+env(safe-area-inset-bottom))] [@media(max-height:460px)]:pb-[calc(3.25rem+env(safe-area-inset-bottom))] lg:pb-0"} ${lockScroll ? "overflow-hidden" : "overflow-auto"}`}
+        >
           {children}
         </main>
       </div>
-      <Suspense fallback={null}>
-        <MobileStudioNav credits={liveCredits} />
-      </Suspense>
+      {hideMobileNav ? null : (
+        <Suspense fallback={null}>
+          <MobileStudioNav credits={liveCredits} />
+        </Suspense>
+      )}
     </div>
   );
 }

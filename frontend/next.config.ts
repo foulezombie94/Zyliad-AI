@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
     imageSizes: [32, 48, 64, 96, 128, 256, 384],
   },
   async redirects() {
-    return [{ source: "/studio/story", destination: "/studio", permanent: false }];
+    return [{ source: "/studio/story", destination: "/studio/agent", permanent: false }];
   },
   async headers() {
     return [

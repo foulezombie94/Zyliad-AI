@@ -28,7 +28,6 @@ import {
   SearchIcon,
   SettingsIcon,
   SidebarIcon,
-  SparklesIcon,
   StarIcon,
   UsersIcon,
   VideoIcon,
@@ -166,7 +165,6 @@ function PixelMeter() {
 const STUDIO_PIXEL_ICONS = {
   home: HomeIcon,
   credits: CoinIcon,
-  ask: SparklesIcon,
   search: SearchIcon,
   inbox: BellIcon,
   sidebar: SidebarIcon,
@@ -410,13 +408,6 @@ export function ZyliadSidebar({
           active={pathname === "/studio/credits"}
           trailing={credits ?? me?.credits}
         />
-        <NavRow
-          icon="ask"
-          label={t.askTitle}
-          href="/studio/ask"
-          active={pathname === "/studio/ask" || pathname.startsWith("/studio/ask/")}
-        />
-
         {favoriteItems.length > 0 && (
           <Section
             title={t.favorites}
@@ -464,12 +455,12 @@ export function ZyliadSidebar({
           title={t.films}
           open={prefs.openSections.films ?? true}
           onToggle={() => toggleSection("films")}
-          onAdd={() => router.push("/studio/production")}
+          onAdd={() => router.push("/studio/projects")}
         >
           {projects.length === 0 ? (
             <button
               type="button"
-              onClick={() => router.push("/studio/production")}
+              onClick={() => router.push("/studio/projects")}
               className="zy-sb-row zy-sb-row-muted"
             >
               <span className="zy-sb-row-icon">
@@ -478,15 +469,23 @@ export function ZyliadSidebar({
               <span className="zy-sb-row-label">{t.createFilm}</span>
             </button>
           ) : (
-            projects.map((project) => (
+            <>
+              {projects.slice(0, 6).map((project) => (
+                <PageRow
+                  key={project.id}
+                  href={`/studio/projects/${project.id}`}
+                  label={project.title}
+                  icon="film"
+                  active={pathname === `/studio/projects/${project.id}`}
+                />
+              ))}
               <PageRow
-                key={project.id}
-                href={`/studio/projects/${project.id}`}
-                label={project.title}
+                href="/studio/projects"
+                label={locale === "en" ? "All projects" : "Tous les projets"}
                 icon="film"
-                active={pathname === `/studio/projects/${project.id}`}
+                active={pathname === "/studio/projects"}
               />
-            ))
+            </>
           )}
         </Section>
       </nav>

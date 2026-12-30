@@ -79,10 +79,10 @@ const fr: LandingCopy = {
   signup: "Créer un compte",
   openStudio: "Ouvrir le studio",
   language: "Langue",
-  heroTitle: "Générateur de vidéos IA",
+  heroTitle: "Créez des vidéos IA",
   heroTitleAccent: "pour TikTok, Reels et Shorts",
   heroLead:
-    "Zyliad est un studio IA qui transforme un prompt en vidéo finie en 5 minutes : scripts, images, personnages, montage et sous-titres.",
+    "Zyliad est un studio de création vidéo IA qui transforme une idée ou un prompt en vidéo complète : scénario, personnages, scènes, montage et sous-titres, réunis au même endroit.",
   heroLeadStrong: "",
   heroPrimary: "Essayer maintenant",
   heroSecondary: "Découvrir les outils",
@@ -115,7 +115,7 @@ const fr: LandingCopy = {
   faq: [
     {
       q: "Qu’est-ce que Zyliad ?",
-      a: "Zyliad est un studio IA qui transforme un prompt en vidéo finie en 5 minutes : scripts, images, personnages, montage et sous-titres.",
+      a: "Zyliad est un studio de création vidéo IA qui transforme une idée ou un prompt en vidéo complète : scénario, personnages, scènes, montage et sous-titres, réunis au même endroit.",
     },
     {
       q: "Puis-je créer des vidéos TikTok, Reels et Shorts ?",
@@ -288,7 +288,7 @@ const en: LandingCopy = {
   heroTitle: "AI Video Generator",
   heroTitleAccent: "for TikTok, Reels & Shorts",
   heroLead:
-    "Zyliad is an AI studio that turns one prompt into a finished video in 5 minutes: scripts, images, characters, editing, and captions.",
+    "Zyliad is an all-in-one AI video studio that turns text prompts into ready-to-publish short-form videos in minutes. Create scripts, AI images, characters, scenes and subtitles — all in one place.",
   heroLeadStrong: "",
   heroPrimary: "Try it now",
   heroSecondary: "Explore the tools",
@@ -319,7 +319,7 @@ const en: LandingCopy = {
   faq: [
     {
       q: "What is Zyliad?",
-      a: "Zyliad is an AI studio that turns one prompt into a finished video in 5 minutes: scripts, images, characters, editing, and captions.",
+      a: "Zyliad is an all-in-one AI video studio that turns text prompts into ready-to-publish short-form videos in minutes: scripts, AI images, characters, scenes, and subtitles in one place.",
     },
     {
       q: "Can I make TikTok, Reels, and Shorts videos?",

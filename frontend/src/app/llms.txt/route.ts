@@ -3,12 +3,12 @@ import { absoluteUrl } from "@/lib/site";
 export function GET() {
   const body = `# Zyliad AI
 
-> Zyliad is an AI video studio that turns one prompt into a finished video for TikTok, Reels, and Shorts: scripts, images, characters, editing, and captions. Zyliad est un studio IA qui transforme un prompt en vidéo finie pour TikTok, Reels et Shorts : scripts, images, personnages, montage et sous-titres.
+> Zyliad is an all-in-one AI video studio that turns text prompts into ready-to-publish short-form videos in minutes: scripts, AI images, characters, scenes, and subtitles. Zyliad est un studio de création vidéo IA qui transforme une idée ou un prompt en vidéo complète : scénario, personnages, scènes, montage et sous-titres, réunis au même endroit.
 
 ## Pages
 
-- [Home](${absoluteUrl("/")}): French landing page. Générateur de vidéos IA pour TikTok, Reels et Shorts
-- [English home](${absoluteUrl("/en")}): English landing page. AI Video Generator for TikTok, Reels and Shorts
+- [Home](${absoluteUrl("/")}): French landing page. Créez des vidéos IA pour TikTok, Reels et Shorts
+- [English home](${absoluteUrl("/en")}): English landing page. AI Video Generator for TikTok, Reels & Shorts
 - [About](${absoluteUrl("/about")}): Who, how, and why
 - [Privacy](${absoluteUrl("/privacy")}): Account, locale, and media storage
 - [Terms](${absoluteUrl("/terms")}): Account, credits, and generated files

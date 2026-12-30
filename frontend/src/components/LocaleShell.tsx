@@ -1,7 +1,7 @@
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { readRequestLocale } from "@/lib/requestLocale";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { PublicThemeToggle } from "@/components/PublicThemeToggle";
 
 export async function LocaleShell({ children }: { children: React.ReactNode }) {
   const locale = await readRequestLocale();
@@ -10,7 +10,7 @@ export async function LocaleShell({ children }: { children: React.ReactNode }) {
     <LanguageProvider initialLocale={locale}>
       <TooltipProvider>
         {children}
-        <ThemeToggle />
+        <PublicThemeToggle />
       </TooltipProvider>
     </LanguageProvider>
   );

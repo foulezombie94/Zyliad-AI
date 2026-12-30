@@ -1068,6 +1068,11 @@ create policy projects_update_member on public.projects
   using (is_workspace_editor(workspace_id))
   with check (is_workspace_editor(workspace_id));
 
+drop policy if exists projects_delete_member on public.projects;
+create policy projects_delete_member on public.projects
+  for delete to authenticated
+  using (is_workspace_editor(workspace_id));
+
 drop policy if exists generations_select_member on public.generations;
 create policy generations_select_member on public.generations
   for select to authenticated
@@ -1316,7 +1321,7 @@ grant select, insert, update, delete on public.outbox_events to service_role;
 grant select, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.profiles to service_role;
 
-grant select, insert, update on public.projects to authenticated;
+grant select, insert, update, delete on public.projects to authenticated;
 grant select, insert, update, delete on public.projects to service_role;
 
 revoke all on public.provider_jobs from authenticated;

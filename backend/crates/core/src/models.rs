@@ -148,6 +148,11 @@ pub struct CreateProjectRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct PatchProjectRequest {
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct StoryPreviewRequest {
     pub prompt: String,
     pub format: Option<String>,
