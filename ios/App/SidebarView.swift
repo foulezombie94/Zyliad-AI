@@ -4,75 +4,92 @@ struct SidebarView: View {
     @Binding var query: String
     @Binding var selectedBotID: String
     @State private var searching = false
+    @FocusState private var searchFocused: Bool
+    @Namespace private var glassNamespace
     var chats: [ChatItem]
     var onClose: () -> Void
     var onNewChat: () -> Void
     var onSelectChat: (ChatItem) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center) {
-                searchButton
+        ZStack(alignment: .top) {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        navRow(icon: { AutomationsIcon() }, title: "Automatisations")
+                        navRow(icon: {
+                            Image(systemName: "folder")
+                                .font(.system(size: 22, weight: .regular))
+                                .foregroundStyle(Palette.sidebarInk)
+                                .frame(width: 28, height: 28)
+                        }, title: "Projets")
+                    }
+                    .padding(.top, 28)
+                    .padding(.horizontal, 22)
+
+                    VStack(spacing: 6) {
+                        ForEach(SampleData.bots) { bot in
+                            botRow(bot)
+                        }
+                    }
+                    .padding(.top, 22)
+                    .padding(.horizontal, 12)
+
+                    VStack(alignment: .leading, spacing: 22) {
+                        ForEach(filteredChats) { chat in
+                            Button {
+                                onSelectChat(chat)
+                            } label: {
+                                Text(chat.title)
+                                    .font(.system(size: 20, weight: .regular))
+                                    .foregroundStyle(Palette.sidebarInk)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.top, 26)
+                    .padding(.bottom, 120)
+                }
+                .padding(.top, 72)
+            }
+
+            header
+        }
+        .safeAreaInset(edge: .bottom) {
+            bottomBar
+        }
+        .background(Palette.sidebarBackground.ignoresSafeArea())
+    }
+
+    private var header: some View {
+        GlassEffectContainer(spacing: 18) {
+            HStack(alignment: .center, spacing: 12) {
+                searchControl
                 Spacer(minLength: 8)
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Palette.sidebarInk)
                         .frame(width: 52, height: 52)
-                        .overlay(Circle().stroke(Palette.sidebarStroke, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
                 .accessibilityLabel("Fermer le menu")
             }
-            .padding(.top, 8)
-            .padding(.horizontal, 18)
-
-            VStack(alignment: .leading, spacing: 22) {
-                navRow(icon: { AutomationsIcon() }, title: "Automatisations")
-                navRow(icon: {
-                    Image(systemName: "folder")
-                        .font(.system(size: 22, weight: .regular))
-                        .foregroundStyle(Palette.sidebarInk)
-                        .frame(width: 28, height: 28)
-                }, title: "Projets")
-            }
-            .padding(.top, 28)
-            .padding(.horizontal, 22)
-
-            VStack(spacing: 6) {
-                ForEach(SampleData.bots) { bot in
-                    botRow(bot)
-                }
-            }
-            .padding(.top, 22)
-            .padding(.horizontal, 12)
-
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 22) {
-                    ForEach(filteredChats) { chat in
-                        Button {
-                            onSelectChat(chat)
-                        } label: {
-                            Text(chat.title)
-                                .font(.system(size: 20, weight: .regular))
-                                .foregroundStyle(Palette.sidebarInk)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 22)
-                .padding(.top, 26)
-                .padding(.bottom, 120)
-            }
-
-            Spacer(minLength: 0)
         }
-        .safeAreaInset(edge: .bottom) {
-            bottomBar
-        }
-        .background(Palette.sidebarBackground.ignoresSafeArea())
+        .padding(.top, 8)
+        .padding(.horizontal, 18)
+        .padding(.bottom, 10)
+        .background(
+            LinearGradient(
+                colors: [Palette.sidebarBackground, Palette.sidebarBackground.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
     }
 
     private var filteredChats: [ChatItem] {
@@ -81,29 +98,52 @@ struct SidebarView: View {
         return chats.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
     }
 
-    private var searchButton: some View {
-        HStack(spacing: 12) {
+    @ViewBuilder
+    private var searchControl: some View {
+        if searching {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Palette.sidebarInk)
+                TextField("Rechercher", text: $query)
+                    .font(.system(size: 17))
+                    .foregroundStyle(Palette.sidebarInk)
+                    .focused($searchFocused)
+                    .submitLabel(.search)
+                Button {
+                    withAnimation(.snappy(duration: 0.28)) {
+                        searching = false
+                        query = ""
+                        searchFocused = false
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Palette.sidebarMuted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Effacer la recherche")
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 52)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .glassEffectID("search", in: glassNamespace)
+        } else {
             Button {
-                searching.toggle()
-                if !searching { query = "" }
+                withAnimation(.snappy(duration: 0.28)) {
+                    searching = true
+                }
+                searchFocused = true
             } label: {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(Palette.sidebarInk)
                     .frame(width: 52, height: 52)
-                    .overlay(Circle().stroke(Palette.sidebarStroke, lineWidth: 1))
             }
             .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .glassEffectID("search", in: glassNamespace)
             .accessibilityLabel("Rechercher")
-
-            if searching {
-                TextField("Rechercher", text: $query)
-                    .font(.system(size: 17))
-                    .foregroundStyle(Palette.sidebarInk)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(Palette.sidebarSelected, in: Capsule())
-            }
         }
     }
 
