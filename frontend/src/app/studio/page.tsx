@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { DEFAULT_PIPELINE, pipelineModel } from "@/lib/pipeline-models";
 import { visiblePrompt } from "@/lib/themes";
 import type { Project } from "@/lib/types";
+import { workspaceProjectHref } from "@/components/workspace/workspaceNav";
 
 const LAUNCHED_CARDS = [
   { key: "series", href: "/studio/series", image: "/categories/series.jpg" },
@@ -271,7 +272,7 @@ export default function StudioPage() {
                 {projects.slice(0, 6).map((project, index) => (
                   <Link
                     key={project.id}
-                    href={`/studio/projects/${project.id}`}
+                    href={workspaceProjectHref(project.id)}
                     className="group zy-home-panel zy-home-focus block overflow-hidden rounded-2xl"
                   >
                     <MediaVisual title={project.format} index={index} className="aspect-[16/9]" />

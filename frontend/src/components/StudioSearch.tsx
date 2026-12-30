@@ -41,6 +41,7 @@ import {
   type IconTone,
 } from "@/lib/studio-icons";
 import { visiblePrompt } from "@/lib/themes";
+import { workspaceProjectHref } from "@/components/workspace/workspaceNav";
 import type { Project } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -119,7 +120,7 @@ export function StudioSearch({
         tone: "neutral" as const,
       })),
       ...projects.map((project) => ({
-        href: `/studio/projects/${project.id}`,
+        href: workspaceProjectHref(project.id),
         title: project.title,
         hint: visiblePrompt(project.prompt),
         group: t.films,

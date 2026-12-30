@@ -55,6 +55,7 @@ import { categoryNavLabel, mainCategories } from "@/lib/categories";
 import { signOutAndClear } from "@/lib/logoutCleanup";
 import type { CategorySlug } from "@/lib/studio-icons";
 import type { MeResponse, NotificationItem, Project } from "@/lib/types";
+import { workspaceProjectHref } from "@/components/workspace/workspaceNav";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "zyliad-sidebar";
@@ -473,10 +474,13 @@ export function ZyliadSidebar({
               {projects.slice(0, 6).map((project) => (
                 <PageRow
                   key={project.id}
-                  href={`/studio/projects/${project.id}`}
+                  href={workspaceProjectHref(project.id)}
                   label={project.title}
                   icon="film"
-                  active={pathname === `/studio/projects/${project.id}`}
+                  active={
+                    pathname === `/studio/workspace/${project.id}` ||
+                    pathname.startsWith(`/studio/workspace/${project.id}/`)
+                  }
                 />
               ))}
               <PageRow
@@ -637,7 +641,7 @@ export function ZyliadSidebar({
                     );
                     if (item.data.project_id) {
                       setInboxOpen(false);
-                      router.push(`/studio/projects/${item.data.project_id}`);
+                      router.push(workspaceProjectHref(item.data.project_id));
                     }
                   }}
                 >

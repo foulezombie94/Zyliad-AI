@@ -6,6 +6,7 @@ import { Coins } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { StudioCanvas } from "@/components/StudioCanvas";
 import { StudioCategoryFrame } from "@/components/StudioCategoryFrame";
+import { workspaceProjectHref } from "@/components/workspace/workspaceNav";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -191,7 +192,7 @@ function ProductionForm() {
         },
       );
       await clearCustomMusic().catch(() => undefined);
-      router.push(`/studio/projects/${project.id}?generation=${generation.id}`);
+      router.push(workspaceProjectHref(project.id, generation.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur inconnue");
     } finally {

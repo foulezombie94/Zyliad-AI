@@ -23,6 +23,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { workspaceProjectHref } from "@/components/workspace/workspaceNav";
 import { CharacterCreateDialog, type CharacterDraft } from "@/components/CharacterCreateDialog";
 import { CharacterPortrait } from "@/components/CharacterPortrait";
 import { PipelineModelMark } from "@/components/PipelineModelMark";
@@ -230,7 +231,7 @@ function SeriesWorkspace() {
         `/v1/series/${params.id}/episodes/${activeEpisode.id}/generate`,
         { method: "POST", body: JSON.stringify(render) },
       );
-      router.push(`/studio/projects/${generation.project_id}?generation=${generation.id}`);
+      router.push(workspaceProjectHref(generation.project_id, generation.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur");
     } finally {
@@ -839,7 +840,7 @@ function SeriesWorkspace() {
               {activeEpisode?.project_id ? (
                 <CardFooter className="border-t border-[#1c1c19]/[0.06] bg-transparent">
                   <Button asChild variant="secondary" className="rounded-xl">
-                    <Link href={`/studio/projects/${activeEpisode.project_id}`}>
+                    <Link href={workspaceProjectHref(activeEpisode.project_id)}>
                       {t.seriesOpenFilm}
                     </Link>
                   </Button>

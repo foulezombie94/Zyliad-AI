@@ -10,7 +10,8 @@ export function PublicThemeToggle() {
     pathname === "/en" ||
     pathname === "/studio/create" ||
     pathname === "/studio/agent" ||
-    pathname === "/studio/edit"
+    pathname === "/studio/edit" ||
+    pathname.startsWith("/studio/workspace")
   ) {
     return null;
   }

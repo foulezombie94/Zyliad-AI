@@ -20,6 +20,7 @@ import { SimpleMontage } from "@/components/editor/SimpleMontage";
 import { fileToBase64 } from "@/lib/file";
 import { takeHomeDraft } from "@/lib/homeDraft";
 import { DEFAULT_PIPELINE, pipelineModel } from "@/lib/pipeline-models";
+import { workspaceProjectHref } from "@/components/workspace/workspaceNav";
 import type { Generation, MeResponse } from "@/lib/types";
 
 type AskTool = {
@@ -182,6 +183,11 @@ function studioHref(href: string) {
   if (href === "/studio/story" || href.startsWith("/studio/story?")) return "/studio/create";
   if (href === "/studio/ask" || href.startsWith("/studio/ask?")) return "/studio/create";
   if (href === "/studio/agent" || href.startsWith("/studio/agent?")) return "/studio/create";
+  const projectMatch = href.match(/^\/studio\/projects\/([^/?#]+)/);
+  if (projectMatch) {
+    const generation = new URL(href, "http://zyliad.local").searchParams.get("generation");
+    return workspaceProjectHref(projectMatch[1], generation);
+  }
   return href;
 }
 
@@ -194,7 +200,7 @@ function profileInitials(name: string) {
 
 function cardKind(href: string): CanvasCard["kind"] {
   if (href.includes("/studio/edit")) return "cut";
-  if (href.includes("/studio/projects/")) return "export";
+  if (href.includes("/studio/projects/") || href.includes("/studio/workspace/")) return "export";
   if (href.includes("/studio/characters") || href.includes("/studio/content")) return "asset";
   return "note";
 }
@@ -305,7 +311,7 @@ export function AgentWorkspace() {
           href,
           kind: cardKind(href),
         });
-        if (href.startsWith("/studio/projects/")) setProjectHref(href);
+        if (href.startsWith("/studio/projects/") || href.startsWith("/studio/workspace/")) setProjectHref(href);
         const generationId = new URL(href, window.location.origin).searchParams.get("generation");
         if (generationId) {
           void api<Generation>(`/v1/generations/${generationId}`).then(setGeneration).catch(() => undefined);
@@ -322,7 +328,7 @@ export function AgentWorkspace() {
           href,
           kind: cardKind(href),
         });
-        if (href.startsWith("/studio/projects/")) setProjectHref(href);
+        if (href.startsWith("/studio/projects/") || href.startsWith("/studio/workspace/")) setProjectHref(href);
         const generationId = new URL(href, window.location.origin).searchParams.get("generation");
         if (generationId) {
           void api<Generation>(`/v1/generations/${generationId}`).then(setGeneration).catch(() => undefined);
@@ -384,7 +390,7 @@ export function AgentWorkspace() {
           },
         ]
       : [];
-    if (projectId) setProjectHref(`/studio/projects/${projectId}`);
+    if (projectId) setProjectHref(workspaceProjectHref(projectId));
     if (draft?.model) setModelId(draft.model);
     if (params.get("model")) setModelId(params.get("model") || DEFAULT_PIPELINE.video);
     if (!text && files.length === 0) return;

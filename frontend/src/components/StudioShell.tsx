@@ -17,11 +17,15 @@ export function StudioShell({
   const pathname = usePathname();
   const { t } = useLanguage();
   const isCreate = pathname === "/studio/create" || pathname === "/studio/agent";
+  const isWorkspace = pathname.startsWith("/studio/workspace");
   const lockScroll =
-    pathname === "/studio/video" || pathname === "/studio/edit" || isCreate;
-  const hideTopBar = pathname === "/studio/edit" || isCreate;
-  const hideSidebar = isCreate || pathname === "/studio/edit";
-  const hideMobileNav = isCreate || pathname === "/studio/edit";
+    pathname === "/studio/video" ||
+    pathname === "/studio/edit" ||
+    isCreate ||
+    isWorkspace;
+  const hideTopBar = pathname === "/studio/edit" || isCreate || isWorkspace;
+  const hideSidebar = isCreate || pathname === "/studio/edit" || isWorkspace;
+  const hideMobileNav = isCreate || pathname === "/studio/edit" || isWorkspace;
   const [liveCredits, setLiveCredits] = useState<number | undefined>(credits);
   const handleCredits = useCallback((value: number) => {
     setLiveCredits(value);

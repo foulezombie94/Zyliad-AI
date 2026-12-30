@@ -21,6 +21,7 @@ import {
 import { api } from "@/lib/api";
 import { visiblePrompt } from "@/lib/themes";
 import type { Project } from "@/lib/types";
+import { workspaceProjectHref } from "@/components/workspace/workspaceNav";
 
 const COPY = {
   fr: {
@@ -159,13 +160,13 @@ export default function ProjectsPage() {
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((project, index) => (
               <article key={project.id} className="zy-home-panel group overflow-hidden rounded-2xl">
-                <Link href={`/studio/projects/${project.id}`} className="zy-home-focus block">
+                <Link href={workspaceProjectHref(project.id)} className="zy-home-focus block">
                   <MediaVisual title={project.format} index={index} className="aspect-[16/9]" />
                 </Link>
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <Link href={`/studio/projects/${project.id}`} className="zy-home-focus block">
+                      <Link href={workspaceProjectHref(project.id)} className="zy-home-focus block">
                         <h2 className="zy-home-ink truncate text-sm leading-5 font-medium">{project.title}</h2>
                       </Link>
                       <p className="zy-home-muted mt-1 text-[12px] leading-4">
@@ -183,7 +184,7 @@ export default function ProjectsPage() {
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="zy-home-menu w-40 rounded-xl p-1">
-                        <DropdownMenuItem onSelect={() => router.push(`/studio/projects/${project.id}`)}>
+                        <DropdownMenuItem onSelect={() => router.push(workspaceProjectHref(project.id))}>
                           {copy.open}
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => router.push(`/studio/edit?project=${project.id}`)}>
@@ -210,7 +211,7 @@ export default function ProjectsPage() {
         onClose={() => setCreating(false)}
         onCreated={(project) => {
           setProjects((current) => [project, ...current]);
-          router.push(`/studio/projects/${project.id}`);
+          router.push(workspaceProjectHref(project.id));
         }}
       />
       <RenameProjectDialog

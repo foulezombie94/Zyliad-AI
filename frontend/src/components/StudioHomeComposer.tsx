@@ -16,6 +16,7 @@ import { Box, Check, ChevronDown, ExternalLink, ImagePlus, Plus, RefreshCw, Sear
 import { useLanguage } from "@/components/LanguageProvider";
 import { PipelineModelMark } from "@/components/PipelineModelMark";
 import { CreateProjectDialog, PROJECT_DIALOG_COPY } from "@/components/ProjectDialogs";
+import { workspaceProjectHref } from "@/components/workspace/workspaceNav";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
@@ -569,7 +570,7 @@ export function StudioHomeComposer({
                     {selectedProjectId === project.id ? <Check size={14} /> : null}
                   </button>
                   <Link
-                    href={`/studio/projects/${project.id}`}
+                    href={workspaceProjectHref(project.id)}
                     className="zy-project-picker-open"
                     aria-label={`${copy.openProject} : ${project.title}`}
                     title={copy.openProject}
