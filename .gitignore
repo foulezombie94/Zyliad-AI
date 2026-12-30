@@ -37,3 +37,9 @@ Thumbs.db
 
 # logs
 *.log
+
+# xcode
+ios/**/xcuserdata/
+ios/**/DerivedData/
+ios/**/*.xcuserstate
+ios/**/.build/
