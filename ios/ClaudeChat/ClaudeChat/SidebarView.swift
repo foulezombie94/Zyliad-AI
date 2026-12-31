@@ -9,6 +9,7 @@ struct SidebarView: View {
     @State private var query = ""
     @State private var searching = false
     @State private var preferences = AppPreferences.shared
+    @State private var store = ChatConversationStore.shared
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -17,12 +18,7 @@ struct SidebarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     destinationSection
-                    if !filteredPinned.isEmpty {
-                        recentsSection(
-                            title: preferences.text("Épinglés", "Pinned"),
-                            items: filteredPinned
-                        )
-                    }
+                    projectsStatus
                     if !filteredRecents.isEmpty {
                         recentsSection(
                             title: preferences.text("Récents", "Recents"),
@@ -41,6 +37,35 @@ struct SidebarView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(ClaudeTheme.background)
+        .task {
+            await store.refreshProjects()
+        }
+    }
+
+    @ViewBuilder
+    private var projectsStatus: some View {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if store.isLoadingProjects && store.projects.isEmpty {
+            Text(preferences.text("Chargement des projets…", "Loading projects…"))
+                .font(.system(size: 14))
+                .foregroundStyle(ClaudeChrome.sidebarMuted)
+                .padding(.horizontal, 8)
+        } else if let projectsError = store.projectsError, store.projects.isEmpty {
+            Text(projectsError)
+                .font(.system(size: 14))
+                .foregroundStyle(ClaudeChrome.sidebarMuted)
+                .padding(.horizontal, 8)
+        } else if store.didLoadProjects && store.projects.isEmpty && trimmed.isEmpty {
+            Text(preferences.text("Aucun projet pour le moment.", "No projects yet."))
+                .font(.system(size: 14))
+                .foregroundStyle(ClaudeChrome.sidebarMuted)
+                .padding(.horizontal, 8)
+        } else if filteredRecents.isEmpty && filteredProjects.isEmpty && !trimmed.isEmpty {
+            Text(preferences.text("Aucun résultat.", "No results."))
+                .font(.system(size: 14))
+                .foregroundStyle(ClaudeChrome.sidebarMuted)
+                .padding(.horizontal, 8)
+        }
     }
 
     private var header: some View {
@@ -227,18 +252,15 @@ struct SidebarView: View {
         .background(ClaudeTheme.background)
     }
 
-    private var filteredPinned: [SidebarRecentChat] {
-        filtered(SidebarMockData.pinned)
-    }
-
     private var filteredRecents: [SidebarRecentChat] {
-        filtered(SidebarMockData.recents)
+        filtered(SidebarProjectMapping.recents(from: store.projects))
     }
 
     private var filteredProjects: [SidebarProject] {
+        let items = SidebarProjectMapping.sidebarProjects(from: store.projects)
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return SidebarMockData.projects }
-        return SidebarMockData.projects.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+        guard !trimmed.isEmpty else { return items }
+        return items.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
     }
 
     private func filtered(_ items: [SidebarRecentChat]) -> [SidebarRecentChat] {
