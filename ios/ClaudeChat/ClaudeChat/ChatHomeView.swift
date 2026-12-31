@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ChatHomeView: View {
     var onMenu: () -> Void = {}
+    var onBackgroundTap: () -> Void = {}
     @State private var showSettings = false
 
     var body: some View {
@@ -30,6 +31,8 @@ struct ChatHomeView: View {
             }
         }
         .preferredColorScheme(.light)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onBackgroundTap)
         .sheet(isPresented: $showSettings) {
             SettingsView()
         }

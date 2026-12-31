@@ -8,6 +8,8 @@ struct RootView: View {
     @State private var recentsTab: ClaudeTab?
     @State private var dragOffset: CGFloat = 0
     @State private var showSettings = false
+    @State private var keyboardVisible = false
+    @FocusState private var composerFocused: Bool
 
     var body: some View {
         GeometryReader { proxy in
@@ -67,9 +69,17 @@ struct RootView: View {
             }
             .gesture(sidebarDrag(width: sidebarWidth))
         }
-        .ignoresSafeArea(.keyboard)
         .sheet(isPresented: $showSettings) {
             SettingsView()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardVisible = false
+        }
+        .onChange(of: selectedTab) { _, _ in
+            composerFocused = false
         }
     }
 
@@ -80,13 +90,15 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if selectedTab == .chat {
-                    ComposerView(text: $composerText)
-                        .padding(.bottom, 4)
+                    ComposerView(text: $composerText, focused: $composerFocused)
+                        .padding(.bottom, keyboardVisible ? 0 : 4)
                 }
 
-                ClaudeTabBar(selection: $selectedTab) { tab in
-                    recentsTab = tab
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                if !keyboardVisible {
+                    ClaudeTabBar(selection: $selectedTab) { tab in
+                        recentsTab = tab
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    }
                 }
             }
             .background(ClaudeTheme.background.ignoresSafeArea())
@@ -101,7 +113,7 @@ struct RootView: View {
     private var tabContent: some View {
         switch selectedTab {
         case .chat:
-            ChatHomeView(onMenu: toggleSidebar)
+            ChatHomeView(onMenu: toggleSidebar, onBackgroundTap: { composerFocused = false })
         case .projects, .code, .artifacts:
             ClaudeTabPlaceholderView(tab: selectedTab)
         }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ComposerView: View {
     @Binding var text: String
+    var focused: FocusState<Bool>.Binding
 
     var placeholder: String? = nil
     var isConversationActive: Bool = false
@@ -11,11 +12,11 @@ struct ComposerView: View {
     var onMic: (() -> Void)? = nil
     var onVoice: (() -> Void)? = nil
 
-    @FocusState private var isFocused: Bool
     @Namespace private var glassNamespace
 
     init(
         text: Binding<String>,
+        focused: FocusState<Bool>.Binding,
         placeholder: String? = nil,
         isConversationActive: Bool = false,
         modelLabel: String? = nil,
@@ -25,6 +26,7 @@ struct ComposerView: View {
         onVoice: (() -> Void)? = nil
     ) {
         self._text = text
+        self.focused = focused
         self.placeholder = placeholder
         self.isConversationActive = isConversationActive
         self.modelLabel = modelLabel
@@ -36,13 +38,7 @@ struct ComposerView: View {
 
     var body: some View {
         GlassEffectContainer(spacing: 18) {
-            Group {
-                if isExpanded {
-                    expandedComposer
-                } else {
-                    arrivalComposer
-                }
-            }
+            composerBody
         }
         .padding(.horizontal, ComposerMetrics.screenInset)
         .padding(.bottom, 8)
@@ -50,52 +46,43 @@ struct ComposerView: View {
         .animation(.snappy(duration: 0.22), value: hasText)
     }
 
-    private var arrivalComposer: some View {
-        HStack(spacing: 2) {
-            ComposerPlusButton(filled: false, action: handlePlus)
+    private var composerBody: some View {
+        let shape = isExpanded
+            ? AnyInsettableShape(RoundedRectangle(cornerRadius: ComposerMetrics.expandedCornerRadius, style: .continuous))
+            : AnyInsettableShape(Capsule())
 
-            composerField(lineLimit: 1...1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 2)
+        return VStack(alignment: .leading, spacing: isExpanded ? 14 : 0) {
+            HStack(spacing: 2) {
+                if !isExpanded {
+                    ComposerPlusButton(filled: false, action: handlePlus)
+                }
 
-            ComposerMicButton(action: handleMic)
-            ComposerTrailingButton(hasText: hasText, onSend: handleSend, onVoice: handleVoice)
-        }
-        .padding(.leading, 6)
-        .padding(.trailing, 8)
-        .frame(minHeight: ComposerMetrics.pillHeight)
-        .background { composerSurface(in: Capsule()) }
-        .glassEffect(.regular.interactive(), in: Capsule())
-        .glassEffectID("composer", in: glassNamespace)
-        .overlay {
-            Capsule()
-                .strokeBorder(ComposerPalette.hairline, lineWidth: 0.5)
-                .allowsHitTesting(false)
-        }
-        .shadow(color: ComposerPalette.shadow, radius: 18, y: 6)
-        .contentShape(Capsule())
-        .onTapGesture { isFocused = true }
-    }
+                composerField
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, isExpanded ? 8 : 2)
+                    .padding(.trailing, isExpanded ? 8 : 0)
 
-    private var expandedComposer: some View {
-        let shape = RoundedRectangle(cornerRadius: ComposerMetrics.expandedCornerRadius, style: .continuous)
+                if !isExpanded {
+                    ComposerMicButton(action: handleMic)
+                    ComposerTrailingButton(hasText: hasText, onSend: handleSend, onVoice: handleVoice)
+                }
+            }
 
-        return VStack(alignment: .leading, spacing: 14) {
-            composerField(lineLimit: 1...6)
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
-
-            HStack(spacing: ComposerMetrics.rowSpacing) {
-                ComposerPlusButton(filled: true, action: handlePlus)
-                ComposerModelChip(label: resolvedModelLabel)
-                Spacer(minLength: 8)
-                ComposerMicButton(action: handleMic)
-                ComposerTrailingButton(hasText: hasText, onSend: handleSend, onVoice: handleVoice)
+            if isExpanded {
+                HStack(spacing: ComposerMetrics.rowSpacing) {
+                    ComposerPlusButton(filled: true, action: handlePlus)
+                    ComposerModelChip(label: resolvedModelLabel)
+                    Spacer(minLength: 8)
+                    ComposerMicButton(action: handleMic)
+                    ComposerTrailingButton(hasText: hasText, onSend: handleSend, onVoice: handleVoice)
+                }
             }
         }
-        .padding(.horizontal, ComposerMetrics.expandedHorizontalPadding)
-        .padding(.top, ComposerMetrics.expandedTopPadding)
-        .padding(.bottom, ComposerMetrics.expandedBottomPadding)
+        .padding(.leading, isExpanded ? ComposerMetrics.expandedHorizontalPadding : 6)
+        .padding(.trailing, isExpanded ? ComposerMetrics.expandedHorizontalPadding : 8)
+        .padding(.top, isExpanded ? ComposerMetrics.expandedTopPadding : 0)
+        .padding(.bottom, isExpanded ? ComposerMetrics.expandedBottomPadding : 0)
+        .frame(minHeight: isExpanded ? nil : ComposerMetrics.pillHeight)
         .background { composerSurface(in: shape) }
         .glassEffect(.regular.interactive(), in: shape)
         .glassEffectID("composer", in: glassNamespace)
@@ -103,12 +90,14 @@ struct ComposerView: View {
             shape.strokeBorder(ComposerPalette.hairline, lineWidth: 0.5)
                 .allowsHitTesting(false)
         }
-        .shadow(color: ComposerPalette.shadow, radius: 20, y: 8)
+        .shadow(color: ComposerPalette.shadow, radius: isExpanded ? 20 : 18, y: isExpanded ? 8 : 6)
         .contentShape(shape)
-        .onTapGesture { isFocused = true }
+        .onTapGesture {
+            focused.wrappedValue = true
+        }
     }
 
-    private func composerField(lineLimit: ClosedRange<Int>) -> some View {
+    private var composerField: some View {
         TextField(
             "",
             text: $text,
@@ -119,14 +108,15 @@ struct ComposerView: View {
         .font(ClaudeTheme.composerFont)
         .foregroundStyle(ClaudeTheme.icon)
         .textFieldStyle(.plain)
-        .lineLimit(lineLimit)
-        .focused($isFocused)
+        .lineLimit(isExpanded ? 1...6 : 1...1)
+        .focused(focused)
         .submitLabel(.send)
         .onSubmit(handleSend)
         .accessibilityLabel(resolvedPlaceholder)
+        .accessibilityIdentifier("composer-field")
     }
 
-    private func composerSurface<S: InsettableShape>(in shape: S) -> some View {
+    private func composerSurface(in shape: AnyInsettableShape) -> some View {
         ZStack {
             shape.fill(.ultraThinMaterial)
             shape.fill(ClaudeTheme.composerFill)
@@ -134,7 +124,7 @@ struct ComposerView: View {
     }
 
     private var isExpanded: Bool {
-        isConversationActive || isFocused || hasText
+        isConversationActive || focused.wrappedValue || hasText
     }
 
     private var hasText: Bool {
@@ -173,8 +163,29 @@ struct ComposerView: View {
     }
 }
 
+/// Type-erased insettable shape so the composer can morph between capsule and rounded rect
+/// without swapping the text field out of the hierarchy.
+private struct AnyInsettableShape: InsettableShape {
+    private let pathBuilder: @Sendable (CGRect) -> Path
+    private let insetBuilder: @Sendable (CGFloat) -> AnyInsettableShape
+
+    init<S: InsettableShape>(_ shape: S) {
+        pathBuilder = { rect in shape.path(in: rect) }
+        insetBuilder = { amount in AnyInsettableShape(shape.inset(by: amount)) }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        pathBuilder(rect)
+    }
+
+    func inset(by amount: CGFloat) -> AnyInsettableShape {
+        insetBuilder(amount)
+    }
+}
+
 #Preview("Arrival") {
     @Previewable @State var text = ""
+    @Previewable @FocusState var focused: Bool
     ZStack(alignment: .bottom) {
         ClaudeTheme.background.ignoresSafeArea()
         VStack(spacing: 16) {
@@ -186,39 +197,21 @@ struct ComposerView: View {
                 .font(ClaudeTheme.greetingFont)
                 .foregroundStyle(ClaudeTheme.greeting)
             Spacer()
-            ComposerView(text: $text)
+            ComposerView(text: $text, focused: $focused)
         }
-    }
-}
-
-#Preview("Arrival focused-ready") {
-    @Previewable @State var text = ""
-    ZStack(alignment: .bottom) {
-        ClaudeTheme.background.ignoresSafeArea()
-        ComposerView(text: $text)
     }
 }
 
 #Preview("Conversation empty") {
     @Previewable @State var text = ""
+    @Previewable @FocusState var focused: Bool
     ZStack(alignment: .bottom) {
         ClaudeTheme.background.ignoresSafeArea()
         ComposerView(
             text: $text,
+            focused: $focused,
             isConversationActive: true,
             modelLabel: "Sonnet 4.6 Low"
-        )
-    }
-}
-
-#Preview("Conversation with text") {
-    @Previewable @State var text = "Can you draft a short reply?"
-    ZStack(alignment: .bottom) {
-        ClaudeTheme.background.ignoresSafeArea()
-        ComposerView(
-            text: $text,
-            isConversationActive: true,
-            modelLabel: "Opus"
         )
     }
 }
