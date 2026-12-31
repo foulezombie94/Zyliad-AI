@@ -9,21 +9,33 @@
 /* Begin PBXBuildFile section */
 		13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BD6F0C839A938E5D726FE2 /* ComposerView.swift */; };
 		294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6261A78549E865455D1AA929 /* ChatHomeView.swift */; };
+		436D72F73D3E59BDA6C7738B /* ClaudeTabIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D2784A5EE41BFA0AED5025 /* ClaudeTabIcon.swift */; };
+		46EC19005F7C835731176C06 /* SidebarModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65EA62E4442814AD82EACE3 /* SidebarModels.swift */; };
 		4F27CAA2578BD9E0ECA58DEE /* ClaudeChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */; };
+		7C92740ECF36E9F9533F0293 /* ClaudeTabRecentsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7049E72E8D6F66D97038426 /* ClaudeTabRecentsOverlay.swift */; };
+		91EDC253F1D6E2CDEF3DA26B /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30815B65FAE634763C0215B1 /* SidebarView.swift */; };
 		930C9EF8A3E8665F466C219F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7D8C53FC3B3902DCAFB02A /* Theme.swift */; };
+		CD17A9E6F52F8681C8FF68E8 /* ClaudeTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB42D54915E73C271CCF62F7 /* ClaudeTab.swift */; };
+		DA7F2A4627B4F80275418423 /* ClaudeTabPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB5743BFEC37FD0492DA5ED /* ClaudeTabPlaceholderView.swift */; };
 		EC1622F31D502637CCE72398 /* ClaudeTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */; };
 		F489FC317FFA32E74007F0DE /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5949DEB31A4EBFC47883752 /* RootView.swift */; };
 		F6F770649D4406AF4D57D345 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EAA54E96CEF220017B1C2212 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		1AB5743BFEC37FD0492DA5ED /* ClaudeTabPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabPlaceholderView.swift; sourceTree = "<group>"; };
+		22D2784A5EE41BFA0AED5025 /* ClaudeTabIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabIcon.swift; sourceTree = "<group>"; };
+		30815B65FAE634763C0215B1 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeChatApp.swift; sourceTree = "<group>"; };
 		32BD6F0C839A938E5D726FE2 /* ComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerView.swift; sourceTree = "<group>"; };
 		420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabBar.swift; sourceTree = "<group>"; };
 		6261A78549E865455D1AA929 /* ChatHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHomeView.swift; sourceTree = "<group>"; };
 		6B7D8C53FC3B3902DCAFB02A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		73967E79357FDB060B009BBB /* ClaudeChat.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ClaudeChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7049E72E8D6F66D97038426 /* ClaudeTabRecentsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabRecentsOverlay.swift; sourceTree = "<group>"; };
 		D5949DEB31A4EBFC47883752 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		DB42D54915E73C271CCF62F7 /* ClaudeTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTab.swift; sourceTree = "<group>"; };
+		E65EA62E4442814AD82EACE3 /* SidebarModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarModels.swift; sourceTree = "<group>"; };
 		EAA54E96CEF220017B1C2212 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -34,9 +46,15 @@
 				EAA54E96CEF220017B1C2212 /* Assets.xcassets */,
 				6261A78549E865455D1AA929 /* ChatHomeView.swift */,
 				3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */,
+				DB42D54915E73C271CCF62F7 /* ClaudeTab.swift */,
 				420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */,
+				22D2784A5EE41BFA0AED5025 /* ClaudeTabIcon.swift */,
+				1AB5743BFEC37FD0492DA5ED /* ClaudeTabPlaceholderView.swift */,
+				B7049E72E8D6F66D97038426 /* ClaudeTabRecentsOverlay.swift */,
 				32BD6F0C839A938E5D726FE2 /* ComposerView.swift */,
 				D5949DEB31A4EBFC47883752 /* RootView.swift */,
+				E65EA62E4442814AD82EACE3 /* SidebarModels.swift */,
+				30815B65FAE634763C0215B1 /* SidebarView.swift */,
 				6B7D8C53FC3B3902DCAFB02A /* Theme.swift */,
 			);
 			path = ClaudeChat;
@@ -127,9 +145,15 @@
 			files = (
 				294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */,
 				4F27CAA2578BD9E0ECA58DEE /* ClaudeChatApp.swift in Sources */,
+				CD17A9E6F52F8681C8FF68E8 /* ClaudeTab.swift in Sources */,
 				EC1622F31D502637CCE72398 /* ClaudeTabBar.swift in Sources */,
+				436D72F73D3E59BDA6C7738B /* ClaudeTabIcon.swift in Sources */,
+				DA7F2A4627B4F80275418423 /* ClaudeTabPlaceholderView.swift in Sources */,
+				7C92740ECF36E9F9533F0293 /* ClaudeTabRecentsOverlay.swift in Sources */,
 				13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */,
 				F489FC317FFA32E74007F0DE /* RootView.swift in Sources */,
+				46EC19005F7C835731176C06 /* SidebarModels.swift in Sources */,
+				91EDC253F1D6E2CDEF3DA26B /* SidebarView.swift in Sources */,
 				930C9EF8A3E8665F466C219F /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
