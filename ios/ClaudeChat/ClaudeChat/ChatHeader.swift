@@ -3,38 +3,27 @@ import SwiftUI
 struct ChatHeader: View {
     var onMenu: () -> Void = {}
     var onIncognito: () -> Void = {}
+    var onSettings: () -> Void = {}
 
     var body: some View {
         GlassEffectContainer(spacing: 12) {
-            HStack {
-                ChatHeaderGlassButton(accessibilityLabel: "Menu", action: onMenu) {
+            HStack(spacing: 10) {
+                GlassCircleButton(accessibilityLabel: "Menu", action: onMenu) {
                     ChatHeaderMenuIcon()
                 }
                 Spacer(minLength: 0)
-                ChatHeaderGlassButton(accessibilityLabel: "Incognito chat", action: onIncognito) {
+                GlassCircleButton(accessibilityLabel: "Incognito chat", action: onIncognito) {
                     ChatHeaderGhostIcon(size: 20)
                 }
+                GlassCircleButton(
+                    systemName: "gearshape",
+                    accessibilityLabel: "Paramètres",
+                    action: onSettings
+                )
             }
         }
         .padding(.horizontal, 18)
         .padding(.top, 6)
-    }
-}
-
-private struct ChatHeaderGlassButton<Icon: View>: View {
-    var accessibilityLabel: String
-    var action: () -> Void
-    @ViewBuilder var icon: () -> Icon
-
-    var body: some View {
-        Button(action: action) {
-            icon()
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(.white.opacity(0.42)).interactive(), in: Circle())
-        .accessibilityLabel(accessibilityLabel)
     }
 }
 

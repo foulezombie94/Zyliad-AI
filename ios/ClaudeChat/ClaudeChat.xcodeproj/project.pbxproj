@@ -11,8 +11,10 @@
 		294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6261A78549E865455D1AA929 /* ChatHomeView.swift */; };
 		40B95E616CC88C91695912CB /* ChatHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81AE95CDA55396C7EAEB113E /* ChatHeader.swift */; };
 		4F27CAA2578BD9E0ECA58DEE /* ClaudeChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */; };
+		6D111EE95AA6DFA558450C48 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D411C95EA5D94939FFF5A93 /* SettingsView.swift */; };
 		930C9EF8A3E8665F466C219F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7D8C53FC3B3902DCAFB02A /* Theme.swift */; };
 		B3495CB924CC7EC4E7F48214 /* ClaudeSpark.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCFE63F68148641DBC50758E /* ClaudeSpark.swift */; };
+		DE59EE9F20D1AD2F5BFA8B32 /* GlassCircleButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B62225D5E0D68AF0F625352 /* GlassCircleButton.swift */; };
 		E72A3BED0CAEDFC3D5702C37 /* ChatHeaderGhost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EF387D1A08B8A61140FCE34 /* ChatHeaderGhost.swift */; };
 		EC1622F31D502637CCE72398 /* ClaudeTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */; };
 		F489FC317FFA32E74007F0DE /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5949DEB31A4EBFC47883752 /* RootView.swift */; };
@@ -27,6 +29,8 @@
 		6261A78549E865455D1AA929 /* ChatHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHomeView.swift; sourceTree = "<group>"; };
 		6B7D8C53FC3B3902DCAFB02A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		73967E79357FDB060B009BBB /* ClaudeChat.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ClaudeChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B62225D5E0D68AF0F625352 /* GlassCircleButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassCircleButton.swift; sourceTree = "<group>"; };
+		7D411C95EA5D94939FFF5A93 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		81AE95CDA55396C7EAEB113E /* ChatHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHeader.swift; sourceTree = "<group>"; };
 		D5949DEB31A4EBFC47883752 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		DCFE63F68148641DBC50758E /* ClaudeSpark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeSpark.swift; sourceTree = "<group>"; };
@@ -45,7 +49,9 @@
 				DCFE63F68148641DBC50758E /* ClaudeSpark.swift */,
 				420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */,
 				32BD6F0C839A938E5D726FE2 /* ComposerView.swift */,
+				7B62225D5E0D68AF0F625352 /* GlassCircleButton.swift */,
 				D5949DEB31A4EBFC47883752 /* RootView.swift */,
+				7D411C95EA5D94939FFF5A93 /* SettingsView.swift */,
 				6B7D8C53FC3B3902DCAFB02A /* Theme.swift */,
 			);
 			path = ClaudeChat;
@@ -141,7 +147,9 @@
 				B3495CB924CC7EC4E7F48214 /* ClaudeSpark.swift in Sources */,
 				EC1622F31D502637CCE72398 /* ClaudeTabBar.swift in Sources */,
 				13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */,
+				DE59EE9F20D1AD2F5BFA8B32 /* GlassCircleButton.swift in Sources */,
 				F489FC317FFA32E74007F0DE /* RootView.swift in Sources */,
+				6D111EE95AA6DFA558450C48 /* SettingsView.swift in Sources */,
 				930C9EF8A3E8665F466C219F /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

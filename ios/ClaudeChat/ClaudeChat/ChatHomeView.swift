@@ -1,13 +1,15 @@
 import SwiftUI
 
 struct ChatHomeView: View {
+    @State private var showSettings = false
+
     var body: some View {
         ZStack {
             ClaudeTheme.background
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                ChatHeader()
+                ChatHeader(onSettings: { showSettings = true })
 
                 Spacer(minLength: 0)
 
@@ -29,6 +31,9 @@ struct ChatHomeView: View {
             }
         }
         .preferredColorScheme(.light)
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+        }
     }
 }
 
