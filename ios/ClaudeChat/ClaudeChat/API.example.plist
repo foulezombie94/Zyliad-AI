@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
 	<key>API_URL</key>
-	<string>http://127.0.0.1:8080</string>
+	<string>https://YOUR_API_HOST</string>
 </dict>
 </plist>

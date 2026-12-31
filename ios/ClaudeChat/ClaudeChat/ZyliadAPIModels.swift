@@ -42,6 +42,44 @@ struct ZyliadAskResult: Decodable, Sendable {
     var suggestions: [String]
 }
 
+struct ZyliadEventsTicket: Decodable, Sendable {
+    var ticket: String
+    var expiresIn: Int
+    var url: String
+
+    enum CodingKeys: String, CodingKey {
+        case ticket
+        case expiresIn = "expires_in"
+        case url
+    }
+}
+
+struct ZyliadProgressCount: Decodable, Sendable {
+    var completed: Int
+    var total: Int
+}
+
+struct ZyliadProgressEvent: Decodable, Sendable {
+    var event: String
+    var generationId: UUID
+    var status: String
+    var progress: ZyliadProgressCount
+    var message: String
+
+    enum CodingKeys: String, CodingKey {
+        case event
+        case generationId = "generation_id"
+        case status
+        case progress
+        case message
+    }
+
+    var isTerminal: Bool {
+        status == "completed" || status == "failed" || status == "cancelled"
+    }
+}
+
+
 struct ZyliadAPIError: LocalizedError, Sendable {
     var message: String
 

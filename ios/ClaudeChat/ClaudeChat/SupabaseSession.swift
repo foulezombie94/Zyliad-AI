@@ -1,14 +1,6 @@
 import Foundation
 import Supabase
 
-private struct ProfileNameUpdate: Encodable, Sendable {
-    let displayName: String
-
-    enum CodingKeys: String, CodingKey {
-        case displayName = "display_name"
-    }
-}
-
 @MainActor
 @Observable
 final class SupabaseSession {
@@ -103,17 +95,13 @@ final class SupabaseSession {
     func updateDisplayName(_ name: String) async {
         authMessage = nil
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let client, !trimmed.isEmpty else { return }
-        do {
-            let session = try await client.auth.session
-            try await client
-                .from("profiles")
-                .update(ProfileNameUpdate(displayName: trimmed))
-                .eq("id", value: session.user.id)
-                .execute()
-            displayName = trimmed
-        } catch {
-            authMessage = error.localizedDescription
+        guard !trimmed.isEmpty else { return }
+        await refreshAccount()
+        if displayName != trimmed {
+            authMessage = AppPreferences.shared.text(
+                "Le nom du compte est lu depuis l’API Zyliad.",
+                "The account name is read from the Zyliad API."
+            )
         }
     }
 
