@@ -34,7 +34,7 @@ enum ClaudeTab: String, CaseIterable, Identifiable, Hashable {
         case .code:
             [
                 .init(title: "zyliad/web-app", subtitle: "Waiting for you"),
-                .init(title: "claudeai/ios", subtitle: "Running"),
+                .init(title: "zyliad/ios", subtitle: "Running"),
                 .init(title: "studio/canvas", subtitle: "Idle")
             ]
         case .artifacts:

@@ -138,14 +138,14 @@ struct ComposerView: View {
         if let placeholder, !placeholder.isEmpty {
             return placeholder
         }
-        return isConversationActive ? "Reply to Claude" : "Chat with Claude"
+        return isConversationActive ? "Reply to Zyliad" : "Chat with Zyliad"
     }
 
     private var resolvedModelLabel: String {
         if let modelLabel, !modelLabel.isEmpty {
             return modelLabel
         }
-        return isConversationActive ? "Opus" : "Sonnet 4.6 Low"
+        return "Zyliad"
     }
 
     private func handlePlus() {
@@ -218,7 +218,7 @@ private struct AnyInsettableShape: InsettableShape {
             text: $text,
             focused: $focused,
             isConversationActive: true,
-            modelLabel: "Sonnet 4.6 Low"
+            modelLabel: "Zyliad"
         )
     }
 }

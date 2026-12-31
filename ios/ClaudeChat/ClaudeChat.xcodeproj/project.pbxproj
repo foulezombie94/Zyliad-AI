@@ -23,6 +23,7 @@
 		930C9EF8A3E8665F466C219F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7D8C53FC3B3902DCAFB02A /* Theme.swift */; };
 		A1261183527884E30F45B1F8 /* SupabaseSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7E83E812ED3942F2395A851 /* SupabaseSession.swift */; };
 		B3495CB924CC7EC4E7F48214 /* ClaudeSpark.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCFE63F68148641DBC50758E /* ClaudeSpark.swift */; };
+		C870D4DA92F059F3DC5F1919 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97A21B86F6ED61F60C6EC898 /* AppPreferences.swift */; };
 		CD17A9E6F52F8681C8FF68E8 /* ClaudeTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB42D54915E73C271CCF62F7 /* ClaudeTab.swift */; };
 		DA7F2A4627B4F80275418423 /* ClaudeTabPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB5743BFEC37FD0492DA5ED /* ClaudeTabPlaceholderView.swift */; };
 		DE59EE9F20D1AD2F5BFA8B32 /* GlassCircleButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B62225D5E0D68AF0F625352 /* GlassCircleButton.swift */; };
@@ -48,6 +49,7 @@
 		7B62225D5E0D68AF0F625352 /* GlassCircleButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassCircleButton.swift; sourceTree = "<group>"; };
 		7D411C95EA5D94939FFF5A93 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		81AE95CDA55396C7EAEB113E /* ChatHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHeader.swift; sourceTree = "<group>"; };
+		97A21B86F6ED61F60C6EC898 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
 		B7049E72E8D6F66D97038426 /* ClaudeTabRecentsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabRecentsOverlay.swift; sourceTree = "<group>"; };
 		D5949DEB31A4EBFC47883752 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		DB42D54915E73C271CCF62F7 /* ClaudeTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTab.swift; sourceTree = "<group>"; };
@@ -74,6 +76,7 @@
 			isa = PBXGroup;
 			children = (
 				FC98B2D16B6A6C9B4ACB6B93 /* AddToChatSheet.swift */,
+				97A21B86F6ED61F60C6EC898 /* AppPreferences.swift */,
 				EAA54E96CEF220017B1C2212 /* Assets.xcassets */,
 				81AE95CDA55396C7EAEB113E /* ChatHeader.swift */,
 				0EF387D1A08B8A61140FCE34 /* ChatHeaderGhost.swift */,
@@ -211,6 +214,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				03AFBB06D2DDEAA6FF0EB243 /* AddToChatSheet.swift in Sources */,
+				C870D4DA92F059F3DC5F1919 /* AppPreferences.swift in Sources */,
 				40B95E616CC88C91695912CB /* ChatHeader.swift in Sources */,
 				E72A3BED0CAEDFC3D5702C37 /* ChatHeaderGhost.swift in Sources */,
 				294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */,
@@ -309,7 +313,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Claude;
+				INFOPLIST_KEY_CFBundleDisplayName = "Zyliad AI";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -318,8 +322,8 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = ai.zyliad.ClaudeChat;
-				PRODUCT_NAME = ClaudeChat;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.zyliad.ZyliadAI;
+				PRODUCT_NAME = ZyliadAI;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -332,7 +336,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Claude;
+				INFOPLIST_KEY_CFBundleDisplayName = "Zyliad AI";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -341,8 +345,8 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = ai.zyliad.ClaudeChat;
-				PRODUCT_NAME = ClaudeChat;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.zyliad.ZyliadAI;
+				PRODUCT_NAME = ZyliadAI;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

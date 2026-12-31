@@ -27,7 +27,7 @@ struct ChatHeader: View {
     }
 }
 
-/// Two short rounded lines, matching the Claude iOS menu button.
+/// Two short rounded lines for the menu button.
 struct ChatHeaderMenuIcon: View {
     var color: Color = ClaudeTheme.icon
 

@@ -32,9 +32,9 @@ struct SidebarView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
-            ClaudeSparkMark()
+            ZyliadMark(size: 22)
                 .frame(width: 22, height: 22)
-            Text("Claude")
+            Text("Zyliad AI")
                 .font(.system(size: 28, weight: .regular, design: .serif))
                 .foregroundStyle(ClaudeTheme.greeting)
             Spacer()
@@ -159,10 +159,10 @@ struct SidebarView: View {
                                     .foregroundStyle(.white)
                             }
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(SidebarMockData.profileName)
+                            Text(SupabaseSession.shared.displayName ?? SidebarMockData.profileName)
                                 .font(.system(size: 16, weight: .medium))
                                 .foregroundStyle(ClaudeChrome.sidebarRow)
-                            Text(SidebarMockData.profilePlan)
+                            Text(SupabaseSession.shared.isSignedIn ? "Zyliad AI" : SidebarMockData.profilePlan)
                                 .font(.system(size: 13))
                                 .foregroundStyle(ClaudeChrome.sidebarMuted)
                         }

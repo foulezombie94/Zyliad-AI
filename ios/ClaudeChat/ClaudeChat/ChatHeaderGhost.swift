@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Claude incognito mark: rounded ghost outline with two eyes and a scalloped hem.
+/// Incognito mark: rounded ghost outline with two eyes and a scalloped hem.
 struct ChatHeaderGhostIcon: View {
     var size: CGFloat = 20
     var color: Color = ClaudeTheme.icon

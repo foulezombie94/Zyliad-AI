@@ -19,7 +19,7 @@ struct ChatHomeView: View {
                 Spacer(minLength: 0)
 
                 VStack(spacing: 14) {
-                    ClaudeSparkView(size: 34)
+                    ZyliadMark(size: 34)
                     Text("How can I help you today?")
                         .font(ClaudeTheme.greetingFont)
                         .foregroundStyle(ClaudeTheme.greeting)
@@ -30,7 +30,6 @@ struct ChatHomeView: View {
                 Spacer(minLength: 0)
             }
         }
-        .preferredColorScheme(.light)
         .contentShape(Rectangle())
         .onTapGesture(perform: onBackgroundTap)
         .sheet(isPresented: $showSettings) {

@@ -29,7 +29,7 @@ struct ClaudeTabPlaceholderView: View {
         case .code:
             "Start a session on one of your devices."
         case .artifacts:
-            "Documents, decks, and other things Claude made."
+            "Documents, decks, and other things Zyliad AI made."
         }
     }
 }

@@ -11,6 +11,22 @@ struct ZyliadProfile: Decodable, Sendable {
     }
 }
 
+private struct CreditBalanceRow: Decodable, Sendable {
+    let balanceAfter: Int
+
+    enum CodingKeys: String, CodingKey {
+        case balanceAfter = "balance_after"
+    }
+}
+
+private struct ProfileNameUpdate: Encodable, Sendable {
+    let displayName: String
+
+    enum CodingKeys: String, CodingKey {
+        case displayName = "display_name"
+    }
+}
+
 @MainActor
 @Observable
 final class SupabaseSession {
@@ -27,6 +43,7 @@ final class SupabaseSession {
     private(set) var projectHost: String?
     private(set) var email: String?
     private(set) var displayName: String?
+    private(set) var credits: Int?
     private(set) var authMessage: String?
 
     private var client: SupabaseClient?
@@ -85,8 +102,45 @@ final class SupabaseSession {
             try await client.auth.signOut()
             email = nil
             displayName = nil
+            credits = nil
         } catch {
             authMessage = error.localizedDescription
+        }
+    }
+
+    func updateDisplayName(_ name: String) async {
+        authMessage = nil
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let client, !trimmed.isEmpty else { return }
+        do {
+            let session = try await client.auth.session
+            try await client
+                .from("profiles")
+                .update(ProfileNameUpdate(displayName: trimmed))
+                .eq("id", value: session.user.id)
+                .execute()
+            displayName = trimmed
+        } catch {
+            authMessage = error.localizedDescription
+        }
+    }
+
+    func refreshCredits() async {
+        guard let client, email != nil else {
+            credits = nil
+            return
+        }
+        do {
+            let rows: [CreditBalanceRow] = try await client
+                .from("credit_ledger")
+                .select("balance_after")
+                .order("created_at", ascending: false)
+                .limit(1)
+                .execute()
+                .value
+            credits = rows.first?.balanceAfter
+        } catch {
+            credits = nil
         }
     }
 
@@ -103,10 +157,12 @@ final class SupabaseSession {
                 .execute()
                 .value
             displayName = profile.displayName
+            await refreshCredits()
         } catch {
             // No stored session is the signed-out state, not a connection failure.
             if email == nil {
                 displayName = nil
+                credits = nil
             }
         }
     }

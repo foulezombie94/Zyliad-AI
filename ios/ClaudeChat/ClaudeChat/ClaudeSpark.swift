@@ -1,6 +1,18 @@
 import SwiftUI
 
-/// Official Claude spark mark, traced from the 24×24 brand path.
+struct ZyliadMark: View {
+    var size: CGFloat = 32
+
+    var body: some View {
+        Text("Z")
+            .font(.system(size: size * 0.72, weight: .regular, design: .serif))
+            .foregroundStyle(ClaudeTheme.spark)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Brand spark path kept for layout previews.
 struct ClaudeSparkShape: Shape {
     func path(in rect: CGRect) -> Path {
         let parsed = SVGPathParser.path(from: Self.pathData)

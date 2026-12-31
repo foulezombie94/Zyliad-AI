@@ -11,6 +11,7 @@ struct RootView: View {
     @State private var showAddToChat = false
     @State private var keyboardVisible = false
     @FocusState private var composerFocused: Bool
+    @State private var preferences = AppPreferences.shared
 
     var body: some View {
         GeometryReader { proxy in
@@ -78,6 +79,7 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView()
         }
+        .preferredColorScheme(preferences.appearance.colorScheme)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardVisible = true
         }
@@ -108,7 +110,9 @@ struct RootView: View {
                 if !keyboardVisible && !showAddToChat {
                     ClaudeTabBar(selection: $selectedTab) { tab in
                         recentsTab = tab
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        if preferences.hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        }
                     }
                 }
             }

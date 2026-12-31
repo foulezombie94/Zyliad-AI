@@ -2,7 +2,7 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 
-/// Claude iOS "Add to Chat" sheet: rises from the bottom above the composer.
+/// Add to Chat sheet: rises from the bottom above the composer.
 struct AddToChatSheet: View {
     var onClose: () -> Void
 
@@ -260,7 +260,7 @@ private enum ChatStyle: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .normal: "Default responses from Claude"
+        case .normal: "Default responses from Zyliad AI"
         case .learning: "Patient, educational responses that build understanding"
         case .concise: "Shorter responses & more messages"
         case .explanatory: "Educational responses for learning"

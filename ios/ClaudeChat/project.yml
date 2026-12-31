@@ -40,9 +40,9 @@ targets:
         basedOnDependencyAnalysis: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.zyliad.ClaudeChat
-        PRODUCT_NAME: ClaudeChat
-        INFOPLIST_KEY_CFBundleDisplayName: Claude
+        PRODUCT_BUNDLE_IDENTIFIER: ai.zyliad.ZyliadAI
+        PRODUCT_NAME: ZyliadAI
+        INFOPLIST_KEY_CFBundleDisplayName: Zyliad AI
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
