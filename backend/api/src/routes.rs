@@ -299,11 +299,7 @@ async fn delete_project(
     Ok(Json(json!({ "ok": true })))
 }
 
-async fn load_project_row(
-    state: &AppState,
-    token: &str,
-    id: Uuid,
-) -> Result<Project, ApiError> {
+async fn load_project_row(state: &AppState, token: &str, id: Uuid) -> Result<Project, ApiError> {
     let rows: Vec<Project> = state
         .supabase
         .select(

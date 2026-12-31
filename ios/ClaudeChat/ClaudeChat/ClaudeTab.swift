@@ -20,33 +20,21 @@ enum ClaudeTab: String, CaseIterable, Identifiable, Hashable {
     }
 
     @MainActor
-    var recentItems: [ClaudeTabRecentItem] {
+    func recentItems(from store: ChatConversationStore) -> [ClaudeTabRecentItem] {
         let preferences = AppPreferences.shared
         switch self {
-        case .chat:
-            return [
-                .init(title: "Weekend in Lisbon", subtitle: preferences.text("Chat", "Chat")),
-                .init(title: "Draft a product brief", subtitle: preferences.text("Chat", "Chat")),
-                .init(title: "Explain Swift concurrency", subtitle: preferences.text("Chat", "Chat"))
-            ]
-        case .projects:
-            return [
-                .init(title: "Studio redesign", subtitle: preferences.text("En attente de vous", "Waiting on you")),
-                .init(title: "Launch notes", subtitle: preferences.text("Inactif", "Idle")),
-                .init(title: "Research digest", subtitle: preferences.text("Inactif", "Idle"))
-            ]
-        case .code:
-            return [
-                .init(title: "zyliad/web-app", subtitle: preferences.text("En attente de vous", "Waiting for you")),
-                .init(title: "zyliad/ios", subtitle: preferences.text("En cours", "Running")),
-                .init(title: "studio/canvas", subtitle: preferences.text("Inactif", "Idle"))
-            ]
-        case .artifacts:
-            return [
-                .init(title: "Onboarding checklist", subtitle: preferences.text("Document", "Document")),
-                .init(title: "Q1 roadmap", subtitle: preferences.text("Présentation", "Deck")),
-                .init(title: "Pricing table", subtitle: preferences.text("Feuille", "Sheet"))
-            ]
+        case .chat, .projects:
+            return store.projects.map { project in
+                ClaudeTabRecentItem(
+                    id: project.id.uuidString,
+                    title: project.title,
+                    subtitle: self == .chat
+                        ? preferences.text("Projet", "Project")
+                        : SidebarProjectMapping.statusLabel(project.status)
+                )
+            }
+        case .code, .artifacts:
+            return []
         }
     }
 
@@ -63,10 +51,9 @@ enum ClaudeTab: String, CaseIterable, Identifiable, Hashable {
 }
 
 struct ClaudeTabRecentItem: Identifiable, Hashable {
+    let id: String
     let title: String
     let subtitle: String
-
-    var id: String { title }
 }
 
 enum ClaudeChrome {

@@ -3,6 +3,7 @@ import SwiftUI
 struct ChatHomeView: View {
     var onMenu: () -> Void = {}
     var onBackgroundTap: () -> Void = {}
+    var store: ChatConversationStore = .shared
 
     @State private var preferences = AppPreferences.shared
 
@@ -14,18 +15,22 @@ struct ChatHomeView: View {
             VStack(spacing: 0) {
                 ChatHeader(onMenu: onMenu)
 
-                Spacer(minLength: 0)
+                if store.isConversationActive {
+                    ChatTranscriptView(store: store, onBackgroundTap: onBackgroundTap)
+                } else {
+                    Spacer(minLength: 0)
 
-                VStack(spacing: 14) {
-                    ZyliadMark(size: 34)
-                    Text(preferences.text("Comment puis-je vous aider ?", "How can I help you today?"))
-                        .font(ClaudeTheme.greetingFont)
-                        .foregroundStyle(ClaudeTheme.greeting)
-                        .multilineTextAlignment(.center)
+                    VStack(spacing: 14) {
+                        ZyliadMark(size: 34)
+                        Text(preferences.text("Comment puis-je vous aider ?", "How can I help you today?"))
+                            .font(ClaudeTheme.greetingFont)
+                            .foregroundStyle(ClaudeTheme.greeting)
+                            .multilineTextAlignment(.center)
+                    }
+                    .offset(y: -18)
+
+                    Spacer(minLength: 0)
                 }
-                .offset(y: -18)
-
-                Spacer(minLength: 0)
             }
         }
         .contentShape(Rectangle())

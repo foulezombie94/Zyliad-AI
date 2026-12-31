@@ -140,7 +140,7 @@ struct SettingsView: View {
 
     private var creditsValue: String? {
         guard let credits = session.credits else { return nil }
-        return "\(credits)"
+        return ZyliadCreditsFormat.display(credits)
     }
 
     private var appearanceLabel: String {
@@ -327,7 +327,7 @@ private struct CreditsSettingsPage: View {
                 Text(preferences.text("Solde", "Balance"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(ClaudeTheme.icon)
-                Text(session.credits.map(String.init) ?? "—")
+                Text(session.credits.map(ZyliadCreditsFormat.display) ?? "—")
                     .font(.system(size: 40, weight: .regular, design: .serif))
                     .foregroundStyle(ClaudeTheme.greeting)
                     .accessibilityLabel(creditsAccessibilityLabel)
@@ -354,7 +354,8 @@ private struct CreditsSettingsPage: View {
 
     private var creditsAccessibilityLabel: String {
         if let credits = session.credits {
-            return preferences.text("Solde : \(credits)", "Balance: \(credits)")
+            let value = ZyliadCreditsFormat.display(credits)
+            return preferences.text("Solde : \(value)", "Balance: \(value)")
         }
         return preferences.text("Solde indisponible", "Balance unavailable")
     }

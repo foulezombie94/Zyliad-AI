@@ -1,32 +1,6 @@
 import Foundation
 import Supabase
 
-struct ZyliadProfile: Decodable, Sendable {
-    let id: UUID
-    let displayName: String?
-
-    enum CodingKeys: String, CodingKey {
-        case id
-        case displayName = "display_name"
-    }
-}
-
-private struct CreditBalanceRow: Decodable, Sendable {
-    let balanceAfter: Int
-
-    enum CodingKeys: String, CodingKey {
-        case balanceAfter = "balance_after"
-    }
-}
-
-private struct ProfileNameUpdate: Encodable, Sendable {
-    let displayName: String
-
-    enum CodingKeys: String, CodingKey {
-        case displayName = "display_name"
-    }
-}
-
 @MainActor
 @Observable
 final class SupabaseSession {
@@ -43,7 +17,7 @@ final class SupabaseSession {
     private(set) var projectHost: String?
     private(set) var email: String?
     private(set) var displayName: String?
-    private(set) var credits: Int?
+    private(set) var credits: Double?
     private(set) var authMessage: String?
 
     private var client: SupabaseClient?
@@ -108,37 +82,37 @@ final class SupabaseSession {
         }
     }
 
+    func accessToken() async -> String? {
+        guard let client else { return nil }
+        do {
+            let token = try await client.auth.session.accessToken
+            return token.isEmpty ? nil : token
+        } catch {
+            return nil
+        }
+    }
+
     func updateDisplayName(_ name: String) async {
         authMessage = nil
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let client, !trimmed.isEmpty else { return }
-        do {
-            let session = try await client.auth.session
-            try await client
-                .from("profiles")
-                .update(ProfileNameUpdate(displayName: trimmed))
-                .eq("id", value: session.user.id)
-                .execute()
-            displayName = trimmed
-        } catch {
-            authMessage = error.localizedDescription
+        guard !trimmed.isEmpty else { return }
+        await refreshAccount()
+        if displayName != trimmed {
+            authMessage = AppPreferences.shared.text(
+                "Le nom du compte est lu depuis l’API Zyliad.",
+                "The account name is read from the Zyliad API."
+            )
         }
     }
 
     func refreshCredits() async {
-        guard let client, email != nil else {
+        guard email != nil else {
             credits = nil
             return
         }
         do {
-            let rows: [CreditBalanceRow] = try await client
-                .from("credit_ledger")
-                .select("balance_after")
-                .order("created_at", ascending: false)
-                .limit(1)
-                .execute()
-                .value
-            credits = rows.first?.balanceAfter
+            let me = try await ZyliadAPI.shared.me()
+            apply(me)
         } catch {
             credits = nil
         }
@@ -149,22 +123,25 @@ final class SupabaseSession {
         do {
             let session = try await client.auth.session
             email = session.user.email
-            let profile: ZyliadProfile = try await client
-                .from("profiles")
-                .select("id, display_name")
-                .eq("id", value: session.user.id)
-                .single()
-                .execute()
-                .value
-            displayName = profile.displayName
-            await refreshCredits()
+            let me = try await ZyliadAPI.shared.me()
+            apply(me)
         } catch {
             // No stored session is the signed-out state, not a connection failure.
             if email == nil {
                 displayName = nil
                 credits = nil
+            } else {
+                authMessage = error.localizedDescription
             }
         }
+    }
+
+    private func apply(_ me: ZyliadMe) {
+        if let meEmail = me.email, !meEmail.isEmpty {
+            email = meEmail
+        }
+        displayName = me.displayName
+        credits = me.credits
     }
 
     private func pingAuth(_ values: SupabaseConfig.Values) async throws {

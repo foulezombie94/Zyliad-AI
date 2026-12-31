@@ -2,7 +2,7 @@
 
 Carte des routes exposées par `zyliad-api`. Source d’enregistrement : `backend/api/src/routes.rs`. Handlers associés : `ask.rs`, `characters.rs`, `series.rs`, `sse.rs`, `editor/`. Types : `backend/crates/core/src/models.rs`.
 
-Base locale par défaut : `http://localhost:8080` (`API_BIND`). Le frontend appelle `NEXT_PUBLIC_API_URL`.
+Base locale par défaut : `http://localhost:8080` (`API_BIND`). Le frontend appelle `NEXT_PUBLIC_API_URL`. Le simulateur iOS joint l’API sur `http://127.0.0.1:8080`.
 
 ## Conventions
 
@@ -27,7 +27,7 @@ Tickets courts, sans JWT dans l’URL :
 
 - Taille max du corps : 80 Mio (`DefaultBodyLimit` dans `backend/api/src/lib.rs`).
 - JSON : `Content-Type: application/json`, sauf upload éditeur (`multipart/form-data`).
-- CORS : origine `CORS_ORIGIN` (défaut `http://localhost:3000`). Méthodes `GET`, `HEAD`, `POST`, `PATCH`, `DELETE`, `OPTIONS`. En-têtes exposés : `Content-Range`, `Accept-Ranges`, `Content-Length`, `Content-Type`.
+- CORS : origine `CORS_ORIGIN` (défaut `http://localhost:3000`). Méthodes `GET`, `HEAD`, `POST`, `PATCH`, `DELETE`, `OPTIONS`. En-têtes exposés : `Content-Range`, `Accept-Ranges`, `Content-Length`, `Content-Type`. Les clients natifs (URLSession iOS) n’envoient pas d’en-tête `Origin` ; ces requêtes restent acceptées. CORS ne s’applique qu’au navigateur.
 
 ### Erreurs
 
@@ -660,3 +660,29 @@ Bearer requis. Fichier local : flux MP4 Range. Sinon redirection 307 vers URL si
 Appels typiques : `frontend/src/lib/api.ts` (`api`, `mediaUrl`) et `frontend/src/lib/editor/api.ts` (upload multipart, blobs autorisés).
 
 Routes présentes côté API et non appelées par l’UI actuelle : `POST /v1/story/preview`, `PATCH /v1/generations/{id}/shots/{shot_id}`, `POST /v1/generations/{id}/edit`, `POST /v1/webhooks/{provider}`.
+
+---
+
+## Client iOS
+
+Le client natif parle à la même API HTTP que le web. URLSession n’envoie pas d’en-tête `Origin` ; CORS navigateur ne s’applique pas. Les JWT restent uniquement dans `Authorization: Bearer`. Les erreurs restent du texte brut, pas un objet JSON.
+
+Base simulateur : `http://127.0.0.1:8080` (`API_BIND` par défaut `127.0.0.1:8080`).
+
+Auth : jeton d’accès Supabase Auth, en-tête `Authorization: Bearer <access_token>`. `GET /health` n’exige pas de jeton.
+
+Dates : chaînes ISO-8601 (`chrono`).
+
+### Endpoints utiles
+
+| Méthode | Chemin | Auth | Réponse |
+| --- | --- | --- | --- |
+| `GET` | `/health` | non | texte `ok` |
+| `GET` | `/v1/me` | Bearer | `{ user_id, email, display_name, workspace_id, credits }` (`credits` : f64) |
+| `GET` | `/v1/credits` | Bearer | `CreditEntry[]` |
+| `GET` | `/v1/projects` | Bearer | `Project[]` |
+| `POST` | `/v1/ask` | Bearer | `{ reply, tools, actions, suggestions }` |
+
+`POST /v1/ask` : assistant studio existant, pas un LLM général. Corps `{ messages: [{ role, content }], locale?: "fr"\|"en", model?, mode?, attachments?, pipeline?, theme? }`. Sans jeton → 401 `Token manquant.`
+
+Sans `Authorization`, les routes `/v1/*` ci-dessus répondent 401 en texte brut.
