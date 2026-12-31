@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BD6F0C839A938E5D726FE2 /* ComposerView.swift */; };
+		19B2B59EDE62114BF04A1E49 /* ComposerControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */; };
 		294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6261A78549E865455D1AA929 /* ChatHomeView.swift */; };
 		4F27CAA2578BD9E0ECA58DEE /* ClaudeChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */; };
 		930C9EF8A3E8665F466C219F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7D8C53FC3B3902DCAFB02A /* Theme.swift */; };
@@ -17,6 +18,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerControls.swift; sourceTree = "<group>"; };
 		3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeChatApp.swift; sourceTree = "<group>"; };
 		32BD6F0C839A938E5D726FE2 /* ComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerView.swift; sourceTree = "<group>"; };
 		420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabBar.swift; sourceTree = "<group>"; };
@@ -35,6 +37,7 @@
 				6261A78549E865455D1AA929 /* ChatHomeView.swift */,
 				3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */,
 				420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */,
+				237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */,
 				32BD6F0C839A938E5D726FE2 /* ComposerView.swift */,
 				D5949DEB31A4EBFC47883752 /* RootView.swift */,
 				6B7D8C53FC3B3902DCAFB02A /* Theme.swift */,
@@ -128,6 +131,7 @@
 				294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */,
 				4F27CAA2578BD9E0ECA58DEE /* ClaudeChatApp.swift in Sources */,
 				EC1622F31D502637CCE72398 /* ClaudeTabBar.swift in Sources */,
+				19B2B59EDE62114BF04A1E49 /* ComposerControls.swift in Sources */,
 				13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */,
 				F489FC317FFA32E74007F0DE /* RootView.swift in Sources */,
 				930C9EF8A3E8665F466C219F /* Theme.swift in Sources */,
