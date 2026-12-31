@@ -33,6 +33,7 @@ struct RootView: View {
                         closeSidebar()
                     },
                     onSettings: {
+                        closeSidebar()
                         showSettings = true
                     }
                 )

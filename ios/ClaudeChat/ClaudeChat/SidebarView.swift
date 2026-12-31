@@ -8,6 +8,7 @@ struct SidebarView: View {
 
     @State private var query = ""
     @State private var searching = false
+    @State private var preferences = AppPreferences.shared
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -17,10 +18,20 @@ struct SidebarView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     destinationSection
                     if !filteredPinned.isEmpty {
-                        recentsSection(title: "Pinned", items: filteredPinned)
+                        recentsSection(
+                            title: preferences.text("Épinglés", "Pinned"),
+                            items: filteredPinned
+                        )
                     }
-                    recentsSection(title: "Recents", items: filteredRecents)
-                    projectsSection
+                    if !filteredRecents.isEmpty {
+                        recentsSection(
+                            title: preferences.text("Récents", "Recents"),
+                            items: filteredRecents
+                        )
+                    }
+                    if !filteredProjects.isEmpty {
+                        projectsSection
+                    }
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
@@ -55,7 +66,7 @@ struct SidebarView: View {
             Spacer(minLength: 8)
             GlassCircleButton(
                 systemName: "magnifyingglass",
-                accessibilityLabel: "Rechercher",
+                accessibilityLabel: preferences.text("Rechercher", "Search"),
                 action: openSearch
             )
         }
@@ -67,7 +78,7 @@ struct SidebarView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(ClaudeChrome.sidebarMuted)
-                TextField("Rechercher", text: $query)
+                TextField(preferences.text("Rechercher", "Search"), text: $query)
                     .font(.system(size: 17))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -81,7 +92,7 @@ struct SidebarView: View {
                             .foregroundStyle(ClaudeChrome.sidebarMuted)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Effacer la recherche")
+                    .accessibilityLabel(preferences.text("Effacer la recherche", "Clear search"))
                 }
             }
             .padding(.horizontal, 14)
@@ -90,7 +101,7 @@ struct SidebarView: View {
 
             GlassCircleButton(
                 systemName: "xmark",
-                accessibilityLabel: "Fermer la recherche",
+                accessibilityLabel: preferences.text("Fermer la recherche", "Close search"),
                 action: closeSearch
             )
         }
@@ -109,16 +120,25 @@ struct SidebarView: View {
 
     private var destinationSection: some View {
         VStack(spacing: 2) {
-            sidebarRow(icon: "bubble.left.and.bubble.right", title: "Chats") {
+            sidebarRow(
+                icon: "bubble.left.and.bubble.right",
+                title: preferences.text("Discussions", "Chats")
+            ) {
                 onSelectTab(.chat)
             }
-            sidebarRow(icon: "archivebox", title: "Projects") {
+            sidebarRow(
+                icon: "archivebox",
+                title: preferences.text("Projets", "Projects")
+            ) {
                 onSelectTab(.projects)
             }
             sidebarRow(icon: "chevron.left.forwardslash.chevron.right", title: "Code") {
                 onSelectTab(.code)
             }
-            sidebarRow(icon: "square.on.square", title: "Artifacts") {
+            sidebarRow(
+                icon: "square.on.square",
+                title: preferences.text("Artefacts", "Artifacts")
+            ) {
                 onSelectTab(.artifacts)
             }
         }
@@ -141,8 +161,8 @@ struct SidebarView: View {
                             .foregroundStyle(ClaudeChrome.sidebarRow)
                             .lineLimit(1)
                         Spacer()
-                        if chat.timestamp != "Pinned" {
-                            Text(chat.timestamp)
+                        if !chat.timestamp.isPinned {
+                            Text(timestampLabel(chat.timestamp))
                                 .font(.system(size: 13))
                                 .foregroundStyle(ClaudeChrome.sidebarMuted)
                         }
@@ -158,12 +178,12 @@ struct SidebarView: View {
 
     private var projectsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Projects")
+            Text(preferences.text("Projets", "Projects"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(ClaudeChrome.sidebarMuted)
                 .padding(.horizontal, 8)
 
-            ForEach(SidebarMockData.projects) { project in
+            ForEach(filteredProjects) { project in
                 Button {
                     onSelectTab(.projects)
                 } label: {
@@ -189,13 +209,13 @@ struct SidebarView: View {
         HStack {
             GlassCircleButton(
                 systemName: "gearshape",
-                accessibilityLabel: "Paramètres",
+                accessibilityLabel: preferences.text("Paramètres", "Settings"),
                 action: onSettings
             )
             Spacer(minLength: 0)
             GlassCircleButton(
                 systemName: "square.and.pencil",
-                accessibilityLabel: "Commencer une discussion",
+                accessibilityLabel: preferences.text("Commencer une discussion", "Start a chat"),
                 glass: .regular.tint(Color.blue).interactive(),
                 foreground: .white,
                 action: onNewChat
@@ -215,10 +235,48 @@ struct SidebarView: View {
         filtered(SidebarMockData.recents)
     }
 
+    private var filteredProjects: [SidebarProject] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return SidebarMockData.projects }
+        return SidebarMockData.projects.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+    }
+
     private func filtered(_ items: [SidebarRecentChat]) -> [SidebarRecentChat] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return items }
         return items.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
+    }
+
+    private func timestampLabel(_ timestamp: SidebarTimestamp) -> String {
+        switch timestamp {
+        case .hoursAgo(let hours):
+            return "\(hours)h"
+        case .yesterday:
+            return preferences.text("Hier", "Yesterday")
+        case .weekday(let weekday):
+            return weekdayLabel(weekday)
+        case .pinned:
+            return preferences.text("Épinglé", "Pinned")
+        }
+    }
+
+    private func weekdayLabel(_ weekday: SidebarWeekday) -> String {
+        switch weekday {
+        case .monday:
+            return preferences.text("Lun", "Mon")
+        case .tuesday:
+            return preferences.text("Mar", "Tue")
+        case .wednesday:
+            return preferences.text("Mer", "Wed")
+        case .thursday:
+            return preferences.text("Jeu", "Thu")
+        case .friday:
+            return preferences.text("Ven", "Fri")
+        case .saturday:
+            return preferences.text("Sam", "Sat")
+        case .sunday:
+            return preferences.text("Dim", "Sun")
+        }
     }
 
     private func sidebarRow(icon: String, title: String, action: @escaping () -> Void) -> some View {
