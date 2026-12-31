@@ -1,9 +1,7 @@
 use std::net::SocketAddr;
 
-use axum::http::{HeaderValue, Method};
-use tower_http::cors::{Any, CorsLayer};
 use tracing_subscriber::EnvFilter;
-use zyliad_api::{app, build_state, spawn_editor_poller};
+use zyliad_api::{app, build_state, cors_layer, spawn_editor_poller};
 use zyliad_core::config::Config;
 
 #[tokio::main]
@@ -16,28 +14,7 @@ async fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&config.storage_dir)?;
     let state = build_state(config.clone());
 
-    let cors = CorsLayer::new()
-        .allow_origin(
-            config
-                .cors_origin
-                .parse::<HeaderValue>()
-                .unwrap_or_else(|_| HeaderValue::from_static("http://localhost:3000")),
-        )
-        .allow_methods([
-            Method::GET,
-            Method::HEAD,
-            Method::POST,
-            Method::PATCH,
-            Method::DELETE,
-            Method::OPTIONS,
-        ])
-        .allow_headers(Any)
-        .expose_headers([
-            axum::http::header::CONTENT_RANGE,
-            axum::http::header::ACCEPT_RANGES,
-            axum::http::header::CONTENT_LENGTH,
-            axum::http::header::CONTENT_TYPE,
-        ]);
+    let cors = cors_layer(&config.cors_origin);
 
     spawn_editor_poller(state.clone());
     let app = app(state).layer(cors);

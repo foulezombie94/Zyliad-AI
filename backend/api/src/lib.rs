@@ -14,7 +14,9 @@ mod theme;
 
 use std::sync::Arc;
 
+use axum::http::{HeaderValue, Method};
 use axum::Router;
+use tower_http::cors::{Any, CorsLayer};
 use zyliad_core::config::Config;
 use zyliad_core::supabase::Supabase;
 
@@ -31,6 +33,32 @@ pub fn build_state(config: Config) -> Arc<AppState> {
 
 pub fn app(state: Arc<AppState>) -> Router {
     routes::router(state).layer(axum::extract::DefaultBodyLimit::max(80 * 1024 * 1024))
+}
+
+/// Browser CORS for the configured web origin. Native clients such as iOS
+/// URLSession omit `Origin`; the layer still forwards those requests.
+pub fn cors_layer(origin: &str) -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(
+            origin
+                .parse::<HeaderValue>()
+                .unwrap_or_else(|_| HeaderValue::from_static("http://localhost:3000")),
+        )
+        .allow_methods([
+            Method::GET,
+            Method::HEAD,
+            Method::POST,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers(Any)
+        .expose_headers([
+            axum::http::header::CONTENT_RANGE,
+            axum::http::header::ACCEPT_RANGES,
+            axum::http::header::CONTENT_LENGTH,
+            axum::http::header::CONTENT_TYPE,
+        ])
 }
 
 /// Isolated config for router tests. Points at a discard port so a missing
@@ -58,5 +86,7 @@ pub fn test_config() -> Config {
 }
 
 pub fn test_app() -> Router {
-    app(build_state(test_config()))
+    let config = test_config();
+    let cors = cors_layer(&config.cors_origin);
+    app(build_state(config)).layer(cors)
 }
