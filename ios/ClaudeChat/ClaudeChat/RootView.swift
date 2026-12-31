@@ -81,7 +81,6 @@ struct RootView: View {
 
                 if selectedTab == .chat {
                     ComposerView(text: $composerText)
-                        .padding(.horizontal, 12)
                         .padding(.bottom, 4)
                 }
 
@@ -102,7 +101,7 @@ struct RootView: View {
     private var tabContent: some View {
         switch selectedTab {
         case .chat:
-            ChatHomeView()
+            ChatHomeView(onMenu: toggleSidebar)
         case .projects, .code, .artifacts:
             ClaudeTabPlaceholderView(tab: selectedTab)
         }
@@ -110,21 +109,9 @@ struct RootView: View {
 
     private var menuButton: some View {
         HStack {
-            Button(action: toggleSidebar) {
-                VStack(spacing: 4.5) {
-                    Capsule().frame(width: 16, height: 1.7)
-                    Capsule().frame(width: 16, height: 1.7)
-                }
-                .foregroundStyle(ClaudeTheme.icon)
-                .frame(width: 40, height: 40)
-                .background(
-                    Circle()
-                        .fill(ClaudeChrome.menuFill)
-                        .shadow(color: .black.opacity(0.08), radius: 10, y: 2)
-                )
+            GlassCircleButton(accessibilityLabel: "Menu", action: toggleSidebar) {
+                ChatHeaderMenuIcon()
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Menu")
             Spacer()
         }
         .padding(.leading, 16)

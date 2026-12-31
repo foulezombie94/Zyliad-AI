@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ChatHomeView: View {
+    var onMenu: () -> Void = {}
     @State private var showSettings = false
 
     var body: some View {
@@ -9,7 +10,10 @@ struct ChatHomeView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                ChatHeader(onSettings: { showSettings = true })
+                ChatHeader(
+                    onMenu: onMenu,
+                    onSettings: { showSettings = true }
+                )
 
                 Spacer(minLength: 0)
 
@@ -23,11 +27,6 @@ struct ChatHomeView: View {
                 .offset(y: -18)
 
                 Spacer(minLength: 0)
-
-                // Room for the floating composer and four-tab bar owned by other views.
-                Color.clear
-                    .frame(height: 168)
-                    .accessibilityHidden(true)
             }
         }
         .preferredColorScheme(.light)
