@@ -8,50 +8,56 @@ enum ClaudeTab: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
 
+    @MainActor
     var title: String {
+        let preferences = AppPreferences.shared
         switch self {
-        case .chat: "Chat"
-        case .projects: "Projects"
-        case .code: "Code"
-        case .artifacts: "Artifacts"
+        case .chat: return preferences.text("Chat", "Chat")
+        case .projects: return preferences.text("Projets", "Projects")
+        case .code: return preferences.text("Code", "Code")
+        case .artifacts: return preferences.text("Artéfacts", "Artifacts")
         }
     }
 
+    @MainActor
     var recentItems: [ClaudeTabRecentItem] {
+        let preferences = AppPreferences.shared
         switch self {
         case .chat:
-            [
-                .init(title: "Weekend in Lisbon", subtitle: "Chat"),
-                .init(title: "Draft a product brief", subtitle: "Chat"),
-                .init(title: "Explain Swift concurrency", subtitle: "Chat")
+            return [
+                .init(title: "Weekend in Lisbon", subtitle: preferences.text("Chat", "Chat")),
+                .init(title: "Draft a product brief", subtitle: preferences.text("Chat", "Chat")),
+                .init(title: "Explain Swift concurrency", subtitle: preferences.text("Chat", "Chat"))
             ]
         case .projects:
-            [
-                .init(title: "Studio redesign", subtitle: "Waiting on you"),
-                .init(title: "Launch notes", subtitle: "Idle"),
-                .init(title: "Research digest", subtitle: "Idle")
+            return [
+                .init(title: "Studio redesign", subtitle: preferences.text("En attente de vous", "Waiting on you")),
+                .init(title: "Launch notes", subtitle: preferences.text("Inactif", "Idle")),
+                .init(title: "Research digest", subtitle: preferences.text("Inactif", "Idle"))
             ]
         case .code:
-            [
-                .init(title: "zyliad/web-app", subtitle: "Waiting for you"),
-                .init(title: "zyliad/ios", subtitle: "Running"),
-                .init(title: "studio/canvas", subtitle: "Idle")
+            return [
+                .init(title: "zyliad/web-app", subtitle: preferences.text("En attente de vous", "Waiting for you")),
+                .init(title: "zyliad/ios", subtitle: preferences.text("En cours", "Running")),
+                .init(title: "studio/canvas", subtitle: preferences.text("Inactif", "Idle"))
             ]
         case .artifacts:
-            [
-                .init(title: "Onboarding checklist", subtitle: "Document"),
-                .init(title: "Q1 roadmap", subtitle: "Deck"),
-                .init(title: "Pricing table", subtitle: "Sheet")
+            return [
+                .init(title: "Onboarding checklist", subtitle: preferences.text("Document", "Document")),
+                .init(title: "Q1 roadmap", subtitle: preferences.text("Présentation", "Deck")),
+                .init(title: "Pricing table", subtitle: preferences.text("Feuille", "Sheet"))
             ]
         }
     }
 
+    @MainActor
     var newItemTitle: String {
+        let preferences = AppPreferences.shared
         switch self {
-        case .chat: "New chat"
-        case .projects: "New project"
-        case .code: "New session"
-        case .artifacts: "New artifact"
+        case .chat: return preferences.text("Nouveau chat", "New chat")
+        case .projects: return preferences.text("Nouveau projet", "New project")
+        case .code: return preferences.text("Nouvelle session", "New session")
+        case .artifacts: return preferences.text("Nouvel artéfact", "New artifact")
         }
     }
 }

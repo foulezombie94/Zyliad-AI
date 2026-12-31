@@ -7,6 +7,7 @@ struct ClaudeTabBar: View {
 
     @Namespace private var pillNamespace
     @State private var dragTab: ClaudeTab?
+    @State private var preferences = AppPreferences.shared
 
     var body: some View {
         GeometryReader { proxy in
@@ -25,7 +26,7 @@ struct ClaudeTabBar: View {
         .frame(height: 54)
         .background(ClaudeTheme.background)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Tabs")
+        .accessibilityLabel(preferences.text("Onglets", "Tabs"))
     }
 
     private func tabButton(_ tab: ClaudeTab) -> some View {

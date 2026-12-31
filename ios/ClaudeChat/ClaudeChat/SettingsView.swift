@@ -278,7 +278,8 @@ private struct ProfileSettingsPage: View {
                     Button(preferences.text("Se connecter", "Sign in")) {
                         Task { await session.signIn(email: email, password: password) }
                     }
-                    .disabled(email.isEmpty || password.isEmpty || session.status != .connected)
+                    .buttonStyle(ProfileSignInButtonStyle(isEnabled: canSignIn))
+                    .disabled(!canSignIn)
                 }
 
                 if let message = session.authMessage {
@@ -291,6 +292,12 @@ private struct ProfileSettingsPage: View {
         .onAppear {
             fullName = session.displayName ?? ""
         }
+    }
+
+    private var canSignIn: Bool {
+        !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !password.isEmpty
+            && session.status == .connected
     }
 
     private var fieldFill: some View {
@@ -317,15 +324,19 @@ private struct CreditsSettingsPage: View {
     var body: some View {
         SettingsPageChrome(title: preferences.text("Crédits", "Credits")) {
             VStack(alignment: .leading, spacing: 14) {
+                Text(preferences.text("Solde", "Balance"))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(ClaudeTheme.icon)
                 Text(session.credits.map(String.init) ?? "—")
                     .font(.system(size: 40, weight: .regular, design: .serif))
                     .foregroundStyle(ClaudeTheme.greeting)
+                    .accessibilityLabel(creditsAccessibilityLabel)
                 Text(preferences.text(
                     "Une génération réserve 24 crédits. Un nouveau compte en reçoit 120.",
                     "A generation reserves 24 credits. A new account receives 120."
                 ))
                 .font(.system(size: 15))
-                .foregroundStyle(ClaudeTheme.placeholder)
+                .foregroundStyle(ClaudeTheme.icon)
 
                 if !session.isSignedIn {
                     Text(preferences.text(
@@ -339,6 +350,29 @@ private struct CreditsSettingsPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .task { await session.refreshCredits() }
+    }
+
+    private var creditsAccessibilityLabel: String {
+        if let credits = session.credits {
+            return preferences.text("Solde : \(credits)", "Balance: \(credits)")
+        }
+        return preferences.text("Solde indisponible", "Balance unavailable")
+    }
+}
+
+private struct ProfileSignInButtonStyle: ButtonStyle {
+    var isEnabled: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(isEnabled ? Color.white : ClaudeTheme.icon.opacity(0.78))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(isEnabled ? ClaudeTheme.spark.opacity(configuration.isPressed ? 0.86 : 1) : Color.black.opacity(0.08))
+            )
     }
 }
 
