@@ -1,0 +1,52 @@
+name: ClaudeChat
+options:
+  bundleIdPrefix: ai.zyliad
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "27.0"
+  createIntermediateGroups: true
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: 2.56.0
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+targets:
+  ClaudeChat:
+    type: application
+    platform: iOS
+    sources:
+      - path: ClaudeChat
+        excludes:
+          - Supabase.local.plist
+          - Supabase.example.plist
+    dependencies:
+      - package: Supabase
+        product: Supabase
+    preBuildScripts:
+      - name: Copy Supabase local config
+        script: |
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+          mkdir -p "$DEST"
+          if [ -f "${SRCROOT}/ClaudeChat/Supabase.local.plist" ]; then
+            cp "${SRCROOT}/ClaudeChat/Supabase.local.plist" "$DEST/Supabase.local.plist"
+          else
+            rm -f "$DEST/Supabase.local.plist"
+          fi
+        basedOnDependencyAnalysis: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.zyliad.ZyliadAI
+        PRODUCT_NAME: ZyliadAI
+        INFOPLIST_KEY_CFBundleDisplayName: Zyliad AI
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 1.0

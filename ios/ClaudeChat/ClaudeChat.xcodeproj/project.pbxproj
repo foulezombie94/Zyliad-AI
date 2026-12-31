@@ -1,0 +1,456 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		01C580C25645D0D78D9DA20D /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 592700A92F808EB9CAE3FD66 /* Supabase */; };
+		03AFBB06D2DDEAA6FF0EB243 /* AddToChatSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC98B2D16B6A6C9B4ACB6B93 /* AddToChatSheet.swift */; };
+		13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BD6F0C839A938E5D726FE2 /* ComposerView.swift */; };
+		19B2B59EDE62114BF04A1E49 /* ComposerControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */; };
+		294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6261A78549E865455D1AA929 /* ChatHomeView.swift */; };
+		40B95E616CC88C91695912CB /* ChatHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81AE95CDA55396C7EAEB113E /* ChatHeader.swift */; };
+		436D72F73D3E59BDA6C7738B /* ClaudeTabIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22D2784A5EE41BFA0AED5025 /* ClaudeTabIcon.swift */; };
+		46EC19005F7C835731176C06 /* SidebarModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65EA62E4442814AD82EACE3 /* SidebarModels.swift */; };
+		4F27CAA2578BD9E0ECA58DEE /* ClaudeChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */; };
+		5A8FC8553EE46DC157828153 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CB6D55FA8241122B06DC418 /* SupabaseConfig.swift */; };
+		6D111EE95AA6DFA558450C48 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D411C95EA5D94939FFF5A93 /* SettingsView.swift */; };
+		7C92740ECF36E9F9533F0293 /* ClaudeTabRecentsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7049E72E8D6F66D97038426 /* ClaudeTabRecentsOverlay.swift */; };
+		91EDC253F1D6E2CDEF3DA26B /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30815B65FAE634763C0215B1 /* SidebarView.swift */; };
+		930C9EF8A3E8665F466C219F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B7D8C53FC3B3902DCAFB02A /* Theme.swift */; };
+		A1261183527884E30F45B1F8 /* SupabaseSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7E83E812ED3942F2395A851 /* SupabaseSession.swift */; };
+		B3495CB924CC7EC4E7F48214 /* ClaudeSpark.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCFE63F68148641DBC50758E /* ClaudeSpark.swift */; };
+		C870D4DA92F059F3DC5F1919 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97A21B86F6ED61F60C6EC898 /* AppPreferences.swift */; };
+		CD17A9E6F52F8681C8FF68E8 /* ClaudeTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB42D54915E73C271CCF62F7 /* ClaudeTab.swift */; };
+		DA7F2A4627B4F80275418423 /* ClaudeTabPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB5743BFEC37FD0492DA5ED /* ClaudeTabPlaceholderView.swift */; };
+		DE59EE9F20D1AD2F5BFA8B32 /* GlassCircleButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B62225D5E0D68AF0F625352 /* GlassCircleButton.swift */; };
+		E72A3BED0CAEDFC3D5702C37 /* ChatHeaderGhost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EF387D1A08B8A61140FCE34 /* ChatHeaderGhost.swift */; };
+		EC1622F31D502637CCE72398 /* ClaudeTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */; };
+		F489FC317FFA32E74007F0DE /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5949DEB31A4EBFC47883752 /* RootView.swift */; };
+		F6F770649D4406AF4D57D345 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EAA54E96CEF220017B1C2212 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0CB6D55FA8241122B06DC418 /* SupabaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseConfig.swift; sourceTree = "<group>"; };
+		0EF387D1A08B8A61140FCE34 /* ChatHeaderGhost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHeaderGhost.swift; sourceTree = "<group>"; };
+		1AB5743BFEC37FD0492DA5ED /* ClaudeTabPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabPlaceholderView.swift; sourceTree = "<group>"; };
+		22D2784A5EE41BFA0AED5025 /* ClaudeTabIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabIcon.swift; sourceTree = "<group>"; };
+		237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerControls.swift; sourceTree = "<group>"; };
+		30815B65FAE634763C0215B1 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeChatApp.swift; sourceTree = "<group>"; };
+		32BD6F0C839A938E5D726FE2 /* ComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerView.swift; sourceTree = "<group>"; };
+		420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabBar.swift; sourceTree = "<group>"; };
+		6261A78549E865455D1AA929 /* ChatHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHomeView.swift; sourceTree = "<group>"; };
+		6B7D8C53FC3B3902DCAFB02A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		73967E79357FDB060B009BBB /* ClaudeChat.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ClaudeChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B62225D5E0D68AF0F625352 /* GlassCircleButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassCircleButton.swift; sourceTree = "<group>"; };
+		7D411C95EA5D94939FFF5A93 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		81AE95CDA55396C7EAEB113E /* ChatHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHeader.swift; sourceTree = "<group>"; };
+		97A21B86F6ED61F60C6EC898 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
+		B7049E72E8D6F66D97038426 /* ClaudeTabRecentsOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabRecentsOverlay.swift; sourceTree = "<group>"; };
+		D5949DEB31A4EBFC47883752 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		DB42D54915E73C271CCF62F7 /* ClaudeTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTab.swift; sourceTree = "<group>"; };
+		DCFE63F68148641DBC50758E /* ClaudeSpark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeSpark.swift; sourceTree = "<group>"; };
+		E65EA62E4442814AD82EACE3 /* SidebarModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarModels.swift; sourceTree = "<group>"; };
+		E7E83E812ED3942F2395A851 /* SupabaseSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseSession.swift; sourceTree = "<group>"; };
+		EAA54E96CEF220017B1C2212 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FC98B2D16B6A6C9B4ACB6B93 /* AddToChatSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddToChatSheet.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7448F6238DC96EA7B7E9A235 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				01C580C25645D0D78D9DA20D /* Supabase in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		55E42EAA97C654F9119636ED /* ClaudeChat */ = {
+			isa = PBXGroup;
+			children = (
+				FC98B2D16B6A6C9B4ACB6B93 /* AddToChatSheet.swift */,
+				97A21B86F6ED61F60C6EC898 /* AppPreferences.swift */,
+				EAA54E96CEF220017B1C2212 /* Assets.xcassets */,
+				81AE95CDA55396C7EAEB113E /* ChatHeader.swift */,
+				0EF387D1A08B8A61140FCE34 /* ChatHeaderGhost.swift */,
+				6261A78549E865455D1AA929 /* ChatHomeView.swift */,
+				3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */,
+				DCFE63F68148641DBC50758E /* ClaudeSpark.swift */,
+				DB42D54915E73C271CCF62F7 /* ClaudeTab.swift */,
+				420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */,
+				22D2784A5EE41BFA0AED5025 /* ClaudeTabIcon.swift */,
+				1AB5743BFEC37FD0492DA5ED /* ClaudeTabPlaceholderView.swift */,
+				B7049E72E8D6F66D97038426 /* ClaudeTabRecentsOverlay.swift */,
+				237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */,
+				32BD6F0C839A938E5D726FE2 /* ComposerView.swift */,
+				7B62225D5E0D68AF0F625352 /* GlassCircleButton.swift */,
+				D5949DEB31A4EBFC47883752 /* RootView.swift */,
+				7D411C95EA5D94939FFF5A93 /* SettingsView.swift */,
+				E65EA62E4442814AD82EACE3 /* SidebarModels.swift */,
+				30815B65FAE634763C0215B1 /* SidebarView.swift */,
+				0CB6D55FA8241122B06DC418 /* SupabaseConfig.swift */,
+				E7E83E812ED3942F2395A851 /* SupabaseSession.swift */,
+				6B7D8C53FC3B3902DCAFB02A /* Theme.swift */,
+			);
+			path = ClaudeChat;
+			sourceTree = "<group>";
+		};
+		926F8156FFE2B80E82CF0160 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				73967E79357FDB060B009BBB /* ClaudeChat.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B2A43C896061D09426FBD910 = {
+			isa = PBXGroup;
+			children = (
+				55E42EAA97C654F9119636ED /* ClaudeChat */,
+				926F8156FFE2B80E82CF0160 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		10B21DC62EC8D8FEFAF60ADE /* ClaudeChat */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2C0F651A19FAC90E1F747F13 /* Build configuration list for PBXNativeTarget "ClaudeChat" */;
+			buildPhases = (
+				EB4A39DA48921970F2741C40 /* Copy Supabase local config */,
+				0FA7C7419D9ACB7A778D06E2 /* Sources */,
+				EC0FB9AC2D05F4722AAB8D0D /* Resources */,
+				7448F6238DC96EA7B7E9A235 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ClaudeChat;
+			packageProductDependencies = (
+				592700A92F808EB9CAE3FD66 /* Supabase */,
+			);
+			productName = ClaudeChat;
+			productReference = 73967E79357FDB060B009BBB /* ClaudeChat.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3ED400FA53F7D16B2890747F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = A0166B22D8E4B90559207D0E /* Build configuration list for PBXProject "ClaudeChat" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = B2A43C896061D09426FBD910;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				6FE687BDFF64B87E40798E87 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 926F8156FFE2B80E82CF0160 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				10B21DC62EC8D8FEFAF60ADE /* ClaudeChat */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		EC0FB9AC2D05F4722AAB8D0D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F6F770649D4406AF4D57D345 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		EB4A39DA48921970F2741C40 /* Copy Supabase local config */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Copy Supabase local config";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "DEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nmkdir -p \"$DEST\"\nif [ -f \"${SRCROOT}/ClaudeChat/Supabase.local.plist\" ]; then\n  cp \"${SRCROOT}/ClaudeChat/Supabase.local.plist\" \"$DEST/Supabase.local.plist\"\nelse\n  rm -f \"$DEST/Supabase.local.plist\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0FA7C7419D9ACB7A778D06E2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				03AFBB06D2DDEAA6FF0EB243 /* AddToChatSheet.swift in Sources */,
+				C870D4DA92F059F3DC5F1919 /* AppPreferences.swift in Sources */,
+				40B95E616CC88C91695912CB /* ChatHeader.swift in Sources */,
+				E72A3BED0CAEDFC3D5702C37 /* ChatHeaderGhost.swift in Sources */,
+				294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */,
+				4F27CAA2578BD9E0ECA58DEE /* ClaudeChatApp.swift in Sources */,
+				B3495CB924CC7EC4E7F48214 /* ClaudeSpark.swift in Sources */,
+				CD17A9E6F52F8681C8FF68E8 /* ClaudeTab.swift in Sources */,
+				EC1622F31D502637CCE72398 /* ClaudeTabBar.swift in Sources */,
+				436D72F73D3E59BDA6C7738B /* ClaudeTabIcon.swift in Sources */,
+				DA7F2A4627B4F80275418423 /* ClaudeTabPlaceholderView.swift in Sources */,
+				7C92740ECF36E9F9533F0293 /* ClaudeTabRecentsOverlay.swift in Sources */,
+				19B2B59EDE62114BF04A1E49 /* ComposerControls.swift in Sources */,
+				13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */,
+				DE59EE9F20D1AD2F5BFA8B32 /* GlassCircleButton.swift in Sources */,
+				F489FC317FFA32E74007F0DE /* RootView.swift in Sources */,
+				6D111EE95AA6DFA558450C48 /* SettingsView.swift in Sources */,
+				46EC19005F7C835731176C06 /* SidebarModels.swift in Sources */,
+				91EDC253F1D6E2CDEF3DA26B /* SidebarView.swift in Sources */,
+				5A8FC8553EE46DC157828153 /* SupabaseConfig.swift in Sources */,
+				A1261183527884E30F45B1F8 /* SupabaseSession.swift in Sources */,
+				930C9EF8A3E8665F466C219F /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		24A287F04BF8A1C5EC1A3BB3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9CF18495EFCE3334A89FC1D6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Zyliad AI";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.zyliad.ZyliadAI;
+				PRODUCT_NAME = ZyliadAI;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D6E244C1099094815AC802B4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Zyliad AI";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.zyliad.ZyliadAI;
+				PRODUCT_NAME = ZyliadAI;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E52C528DB65F727A52E45A78 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2C0F651A19FAC90E1F747F13 /* Build configuration list for PBXNativeTarget "ClaudeChat" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D6E244C1099094815AC802B4 /* Debug */,
+				9CF18495EFCE3334A89FC1D6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A0166B22D8E4B90559207D0E /* Build configuration list for PBXProject "ClaudeChat" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				24A287F04BF8A1C5EC1A3BB3 /* Debug */,
+				E52C528DB65F727A52E45A78 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		6FE687BDFF64B87E40798E87 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.56.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		592700A92F808EB9CAE3FD66 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6FE687BDFF64B87E40798E87 /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 3ED400FA53F7D16B2890747F /* Project object */;
+}
