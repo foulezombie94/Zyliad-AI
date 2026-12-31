@@ -33,21 +33,55 @@ struct SidebarProject: Identifiable, Hashable {
     let name: String
 }
 
-enum SidebarMockData {
-    static let recents: [SidebarRecentChat] = [
-        .init(id: "1", title: "Weekend in Lisbon", timestamp: .hoursAgo(2)),
-        .init(id: "2", title: "Draft a product brief", timestamp: .yesterday),
-        .init(id: "3", title: "Explain Swift concurrency", timestamp: .yesterday),
-        .init(id: "4", title: "Meal plan for the week", timestamp: .weekday(.monday)),
-        .init(id: "5", title: "Rename these Swift files", timestamp: .weekday(.sunday))
-    ]
+enum SidebarProjectMapping {
+    static func recents(from projects: [ZyliadProject], now: Date = Date()) -> [SidebarRecentChat] {
+        projects.map { project in
+            SidebarRecentChat(
+                id: project.id.uuidString,
+                title: project.title,
+                timestamp: timestamp(from: project.updatedAt, now: now)
+            )
+        }
+    }
 
-    static let pinned: [SidebarRecentChat] = [
-        .init(id: "pin-1", title: "Studio redesign notes", timestamp: .pinned)
-    ]
+    static func sidebarProjects(from projects: [ZyliadProject]) -> [SidebarProject] {
+        projects.map { SidebarProject(id: $0.id.uuidString, name: $0.title) }
+    }
 
-    static let projects: [SidebarProject] = [
-        .init(id: "p1", name: "Studio redesign"),
-        .init(id: "p2", name: "Launch notes")
-    ]
+    static func timestamp(from date: Date, now: Date = Date(), calendar: Calendar = .current) -> SidebarTimestamp {
+        let hours = max(0, Int(now.timeIntervalSince(date) / 3600))
+        if hours < 24, calendar.isDate(date, inSameDayAs: now) {
+            return .hoursAgo(max(hours, 1))
+        }
+        if calendar.isDateInYesterday(date) {
+            return .yesterday
+        }
+        let weekday = calendar.component(.weekday, from: date)
+        switch weekday {
+        case 1: return .weekday(.sunday)
+        case 2: return .weekday(.monday)
+        case 3: return .weekday(.tuesday)
+        case 4: return .weekday(.wednesday)
+        case 5: return .weekday(.thursday)
+        case 6: return .weekday(.friday)
+        default: return .weekday(.saturday)
+        }
+    }
+
+    @MainActor
+    static func statusLabel(_ status: String) -> String {
+        let preferences = AppPreferences.shared
+        switch status {
+        case "draft":
+            return preferences.text("Brouillon", "Draft")
+        case "generating":
+            return preferences.text("Génération", "Generating")
+        case "ready":
+            return preferences.text("Prêt", "Ready")
+        case "failed":
+            return preferences.text("Échec", "Failed")
+        default:
+            return status
+        }
+    }
 }

@@ -12,6 +12,7 @@ struct RootView: View {
     @State private var keyboardVisible = false
     @FocusState private var composerFocused: Bool
     @State private var preferences = AppPreferences.shared
+    @State private var store = ChatConversationStore.shared
 
     var body: some View {
         GeometryReader { proxy in
@@ -30,6 +31,7 @@ struct RootView: View {
                     onNewChat: {
                         selectedTab = .chat
                         composerText = ""
+                        store.clearConversation()
                         closeSidebar()
                     },
                     onSettings: {
@@ -63,6 +65,10 @@ struct RootView: View {
                             self.recentsTab = nil
                         },
                         onNewItem: {
+                            if recentsTab == .chat {
+                                store.clearConversation()
+                                composerText = ""
+                            }
                             selectedTab = recentsTab
                             self.recentsTab = nil
                         },
@@ -91,6 +97,14 @@ struct RootView: View {
             composerFocused = false
             showAddToChat = false
         }
+        .onChange(of: showSettings) { _, isPresented in
+            if !isPresented {
+                Task { await store.refreshProjects() }
+            }
+        }
+        .task {
+            await store.refreshProjects()
+        }
     }
 
     private var mainShell: some View {
@@ -103,6 +117,8 @@ struct RootView: View {
                     ComposerView(
                         text: $composerText,
                         focused: $composerFocused,
+                        isConversationActive: store.isConversationActive,
+                        onSend: sendComposer,
                         onPlus: openAddToChat
                     )
                         .padding(.bottom, keyboardVisible ? 0 : 4)
@@ -129,7 +145,11 @@ struct RootView: View {
     private var tabContent: some View {
         switch selectedTab {
         case .chat:
-            ChatHomeView(onMenu: toggleSidebar, onBackgroundTap: { composerFocused = false })
+            ChatHomeView(
+                onMenu: toggleSidebar,
+                onBackgroundTap: { composerFocused = false },
+                store: store
+            )
         case .projects, .code, .artifacts:
             ClaudeTabPlaceholderView(tab: selectedTab)
         }
@@ -201,6 +221,16 @@ struct RootView: View {
     private func closeAddToChat() {
         withAnimation(.snappy(duration: 0.24)) {
             showAddToChat = false
+        }
+    }
+
+    private func sendComposer() {
+        let text = composerText
+        Task {
+            let accepted = await store.send(text)
+            if accepted {
+                composerText = ""
+            }
         }
     }
 }
