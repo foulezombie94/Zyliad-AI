@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BD6F0C839A938E5D726FE2 /* ComposerView.swift */; };
+		19B2B59EDE62114BF04A1E49 /* ComposerControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */; };
 		294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6261A78549E865455D1AA929 /* ChatHomeView.swift */; };
 		40B95E616CC88C91695912CB /* ChatHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81AE95CDA55396C7EAEB113E /* ChatHeader.swift */; };
 		4F27CAA2578BD9E0ECA58DEE /* ClaudeChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */; };
@@ -23,6 +24,7 @@
 
 /* Begin PBXFileReference section */
 		0EF387D1A08B8A61140FCE34 /* ChatHeaderGhost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatHeaderGhost.swift; sourceTree = "<group>"; };
+		237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerControls.swift; sourceTree = "<group>"; };
 		3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeChatApp.swift; sourceTree = "<group>"; };
 		32BD6F0C839A938E5D726FE2 /* ComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerView.swift; sourceTree = "<group>"; };
 		420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTabBar.swift; sourceTree = "<group>"; };
@@ -48,6 +50,7 @@
 				3254CFEF2D78A15F4F7B9C1D /* ClaudeChatApp.swift */,
 				DCFE63F68148641DBC50758E /* ClaudeSpark.swift */,
 				420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */,
+				237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */,
 				32BD6F0C839A938E5D726FE2 /* ComposerView.swift */,
 				7B62225D5E0D68AF0F625352 /* GlassCircleButton.swift */,
 				D5949DEB31A4EBFC47883752 /* RootView.swift */,
@@ -146,6 +149,7 @@
 				4F27CAA2578BD9E0ECA58DEE /* ClaudeChatApp.swift in Sources */,
 				B3495CB924CC7EC4E7F48214 /* ClaudeSpark.swift in Sources */,
 				EC1622F31D502637CCE72398 /* ClaudeTabBar.swift in Sources */,
+				19B2B59EDE62114BF04A1E49 /* ComposerControls.swift in Sources */,
 				13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */,
 				DE59EE9F20D1AD2F5BFA8B32 /* GlassCircleButton.swift in Sources */,
 				F489FC317FFA32E74007F0DE /* RootView.swift in Sources */,
