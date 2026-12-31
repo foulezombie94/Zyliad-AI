@@ -5,6 +5,7 @@ struct ClaudeTabRecentsOverlay: View {
     var onSelect: (ClaudeTabRecentItem) -> Void
     var onNewItem: () -> Void
     var onDismiss: () -> Void
+    @State private var preferences = AppPreferences.shared
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -16,6 +17,8 @@ struct ClaudeTabRecentsOverlay: View {
                 Text(tab.title)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(ClaudeChrome.sidebarMuted)
+                    .accessibilityAddTraits(.isHeader)
+                    .id(preferences.language)
                     .padding(.horizontal, 16)
                     .padding(.top, 14)
                     .padding(.bottom, 8)
