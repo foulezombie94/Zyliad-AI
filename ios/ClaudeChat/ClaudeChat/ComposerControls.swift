@@ -30,6 +30,8 @@ struct ComposerPlusButton: View {
     var filled: Bool
     var action: () -> Void
 
+    @State private var preferences = AppPreferences.shared
+
     var body: some View {
         if filled {
             // Expanded composer: native floating Liquid Glass circle, same component as the header buttons.
@@ -42,7 +44,7 @@ struct ComposerPlusButton: View {
             .buttonStyle(.glass(ComposerPalette.controlGlass))
             .buttonBorderShape(.circle)
             .controlSize(.regular)
-            .accessibilityLabel("Add")
+            .accessibilityLabel(preferences.text("Ajouter", "Add"))
         } else {
             Button(action: action) {
                 Image(systemName: "plus")
@@ -52,13 +54,15 @@ struct ComposerPlusButton: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Add")
+            .accessibilityLabel(preferences.text("Ajouter", "Add"))
         }
     }
 }
 
 struct ComposerMicButton: View {
     var action: () -> Void
+
+    @State private var preferences = AppPreferences.shared
 
     var body: some View {
         Button(action: action) {
@@ -69,12 +73,14 @@ struct ComposerMicButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Dictate")
+        .accessibilityLabel(preferences.text("Dicter", "Dictate"))
     }
 }
 
 struct ComposerVoiceButton: View {
     var action: () -> Void
+
+    @State private var preferences = AppPreferences.shared
 
     var body: some View {
         Button(action: action) {
@@ -84,12 +90,14 @@ struct ComposerVoiceButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Voice mode")
+        .accessibilityLabel(preferences.text("Mode vocal", "Voice mode"))
     }
 }
 
 struct ComposerSendButton: View {
     var action: () -> Void
+
+    @State private var preferences = AppPreferences.shared
 
     var body: some View {
         Button(action: action) {
@@ -101,7 +109,7 @@ struct ComposerSendButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Send")
+        .accessibilityLabel(preferences.text("Envoyer", "Send"))
     }
 }
 
@@ -124,6 +132,8 @@ struct ComposerModelChip: View {
     var label: String
     var action: () -> Void = {}
 
+    @State private var preferences = AppPreferences.shared
+
     var body: some View {
         // Expanded composer: native floating Liquid Glass capsule button.
         Button(action: action) {
@@ -132,7 +142,7 @@ struct ComposerModelChip: View {
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(ClaudeTheme.icon)
                 if let effort = parts.effort {
-                    Text(effort)
+                    Text(localizedEffort(effort))
                         .font(.system(size: 14, weight: .regular))
                         .foregroundStyle(ComposerPalette.chipEffort)
                 }
@@ -141,7 +151,24 @@ struct ComposerModelChip: View {
         .buttonStyle(.glass(ComposerPalette.controlGlass))
         .buttonBorderShape(.capsule)
         .controlSize(.regular)
-        .accessibilityLabel("Model \(label)")
+        .accessibilityLabel(preferences.text("Modèle \(localizedLabel)", "Model \(localizedLabel)"))
+    }
+
+    private var localizedLabel: String {
+        if let effort = parts.effort {
+            return "\(parts.name) \(localizedEffort(effort))"
+        }
+        return parts.name
+    }
+
+    private func localizedEffort(_ effort: String) -> String {
+        switch effort {
+        case "Low": preferences.text("Faible", "Low")
+        case "Medium": preferences.text("Moyen", "Medium")
+        case "High": preferences.text("Élevé", "High")
+        case "Max": preferences.text("Max", "Max")
+        default: effort
+        }
     }
 
     private var parts: (name: String, effort: String?) {

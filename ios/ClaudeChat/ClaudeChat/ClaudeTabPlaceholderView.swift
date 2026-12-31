@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ClaudeTabPlaceholderView: View {
     let tab: ClaudeTab
+    @State private var preferences = AppPreferences.shared
 
     var body: some View {
         VStack(spacing: 10) {
@@ -23,13 +24,22 @@ struct ClaudeTabPlaceholderView: View {
     private var placeholderCopy: String {
         switch tab {
         case .chat:
-            "How can I help you today?"
+            preferences.text("Comment puis-je vous aider aujourd’hui ?", "How can I help you today?")
         case .projects:
-            "Pinned work and projects waiting on you."
+            preferences.text(
+                "Travaux épinglés et projets qui vous attendent.",
+                "Pinned work and projects waiting on you."
+            )
         case .code:
-            "Start a session on one of your devices."
+            preferences.text(
+                "Démarrez une session sur l’un de vos appareils.",
+                "Start a session on one of your devices."
+            )
         case .artifacts:
-            "Documents, decks, and other things Zyliad AI made."
+            preferences.text(
+                "Documents, présentations et autres créations de Zyliad AI.",
+                "Documents, decks, and other things Zyliad AI made."
+            )
         }
     }
 }

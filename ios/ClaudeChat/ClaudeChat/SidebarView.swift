@@ -7,6 +7,9 @@ struct SidebarView: View {
     var onSettings: () -> Void
 
     @State private var query = ""
+    @State private var searching = false
+    @State private var preferences = AppPreferences.shared
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -14,11 +17,21 @@ struct SidebarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     destinationSection
-                    if !SidebarMockData.pinned.isEmpty {
-                        recentsSection(title: "Pinned", items: SidebarMockData.pinned)
+                    if !filteredPinned.isEmpty {
+                        recentsSection(
+                            title: preferences.text("Épinglés", "Pinned"),
+                            items: filteredPinned
+                        )
                     }
-                    recentsSection(title: "Recents", items: filteredRecents)
-                    projectsSection
+                    if !filteredRecents.isEmpty {
+                        recentsSection(
+                            title: preferences.text("Récents", "Recents"),
+                            items: filteredRecents
+                        )
+                    }
+                    if !filteredProjects.isEmpty {
+                        projectsSection
+                    }
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 8)
@@ -31,40 +44,101 @@ struct SidebarView: View {
     }
 
     private var header: some View {
+        Group {
+            if searching {
+                inlineSearch
+            } else {
+                titleRow
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+    }
+
+    private var titleRow: some View {
         HStack(alignment: .center, spacing: 10) {
             ZyliadMark(size: 22)
                 .frame(width: 22, height: 22)
             Text("Zyliad AI")
                 .font(.system(size: 28, weight: .regular, design: .serif))
                 .foregroundStyle(ClaudeTheme.greeting)
-            Spacer()
-            Button(action: onNewChat) {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(ClaudeTheme.icon)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.white.opacity(0.9)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("New chat")
+            Spacer(minLength: 8)
+            GlassCircleButton(
+                systemName: "magnifyingglass",
+                accessibilityLabel: preferences.text("Rechercher", "Search"),
+                action: openSearch
+            )
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 18)
-        .padding(.bottom, 10)
+    }
+
+    private var inlineSearch: some View {
+        HStack(alignment: .center, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(ClaudeChrome.sidebarMuted)
+                TextField(preferences.text("Rechercher", "Search"), text: $query)
+                    .font(.system(size: 17))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($searchFocused)
+                    .submitLabel(.search)
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(ClaudeChrome.sidebarMuted)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(preferences.text("Effacer la recherche", "Clear search"))
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .glassEffect(.regular.interactive(), in: Capsule(style: .continuous))
+
+            GlassCircleButton(
+                systemName: "xmark",
+                accessibilityLabel: preferences.text("Fermer la recherche", "Close search"),
+                action: closeSearch
+            )
+        }
+    }
+
+    private func openSearch() {
+        searching = true
+        searchFocused = true
+    }
+
+    private func closeSearch() {
+        query = ""
+        searching = false
+        searchFocused = false
     }
 
     private var destinationSection: some View {
         VStack(spacing: 2) {
-            sidebarRow(icon: "bubble.left.and.bubble.right", title: "Chats") {
+            sidebarRow(
+                icon: "bubble.left.and.bubble.right",
+                title: preferences.text("Discussions", "Chats")
+            ) {
                 onSelectTab(.chat)
             }
-            sidebarRow(icon: "archivebox", title: "Projects") {
+            sidebarRow(
+                icon: "archivebox",
+                title: preferences.text("Projets", "Projects")
+            ) {
                 onSelectTab(.projects)
             }
             sidebarRow(icon: "chevron.left.forwardslash.chevron.right", title: "Code") {
                 onSelectTab(.code)
             }
-            sidebarRow(icon: "square.on.square", title: "Artifacts") {
+            sidebarRow(
+                icon: "square.on.square",
+                title: preferences.text("Artéfacts", "Artifacts")
+            ) {
                 onSelectTab(.artifacts)
             }
         }
@@ -87,8 +161,8 @@ struct SidebarView: View {
                             .foregroundStyle(ClaudeChrome.sidebarRow)
                             .lineLimit(1)
                         Spacer()
-                        if chat.timestamp != "Pinned" {
-                            Text(chat.timestamp)
+                        if !chat.timestamp.isPinned {
+                            Text(timestampLabel(chat.timestamp))
                                 .font(.system(size: 13))
                                 .foregroundStyle(ClaudeChrome.sidebarMuted)
                         }
@@ -104,12 +178,12 @@ struct SidebarView: View {
 
     private var projectsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Projects")
+            Text(preferences.text("Projets", "Projects"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(ClaudeChrome.sidebarMuted)
                 .padding(.horizontal, 8)
 
-            ForEach(SidebarMockData.projects) { project in
+            ForEach(filteredProjects) { project in
                 Button {
                     onSelectTab(.projects)
                 } label: {
@@ -132,53 +206,20 @@ struct SidebarView: View {
     }
 
     private var bottomBar: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(ClaudeChrome.sidebarMuted)
-                TextField("Search", text: $query)
-                    .font(.system(size: 16))
-                    .textInputAutocapitalization(.never)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color.white.opacity(0.92))
+        HStack {
+            GlassCircleButton(
+                systemName: "gearshape",
+                accessibilityLabel: preferences.text("Paramètres", "Settings"),
+                action: onSettings
             )
-
-            HStack(spacing: 12) {
-                Button(action: onClose) {
-                    HStack(spacing: 12) {
-                        Circle()
-                            .fill(ClaudeTheme.spark.opacity(0.9))
-                            .frame(width: 34, height: 34)
-                            .overlay {
-                                Text(String(SidebarMockData.profileName.prefix(1)))
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(.white)
-                            }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(SupabaseSession.shared.displayName ?? SidebarMockData.profileName)
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundStyle(ClaudeChrome.sidebarRow)
-                            Text(SupabaseSession.shared.isSignedIn ? "Zyliad AI" : SidebarMockData.profilePlan)
-                                .font(.system(size: 13))
-                                .foregroundStyle(ClaudeChrome.sidebarMuted)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 4)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Profile")
-
-                GlassCircleButton(
-                    systemName: "gearshape",
-                    accessibilityLabel: "Paramètres",
-                    action: onSettings
-                )
-            }
+            Spacer(minLength: 0)
+            GlassCircleButton(
+                systemName: "square.and.pencil",
+                accessibilityLabel: preferences.text("Commencer une discussion", "Start a chat"),
+                glass: .regular.tint(Color.blue).interactive(),
+                foreground: .white,
+                action: onNewChat
+            )
         }
         .padding(.horizontal, 18)
         .padding(.top, 10)
@@ -186,10 +227,56 @@ struct SidebarView: View {
         .background(ClaudeTheme.background)
     }
 
+    private var filteredPinned: [SidebarRecentChat] {
+        filtered(SidebarMockData.pinned)
+    }
+
     private var filteredRecents: [SidebarRecentChat] {
+        filtered(SidebarMockData.recents)
+    }
+
+    private var filteredProjects: [SidebarProject] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return SidebarMockData.recents }
-        return SidebarMockData.recents.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
+        guard !trimmed.isEmpty else { return SidebarMockData.projects }
+        return SidebarMockData.projects.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+    }
+
+    private func filtered(_ items: [SidebarRecentChat]) -> [SidebarRecentChat] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return items }
+        return items.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
+    }
+
+    private func timestampLabel(_ timestamp: SidebarTimestamp) -> String {
+        switch timestamp {
+        case .hoursAgo(let hours):
+            return "\(hours)h"
+        case .yesterday:
+            return preferences.text("Hier", "Yesterday")
+        case .weekday(let weekday):
+            return weekdayLabel(weekday)
+        case .pinned:
+            return preferences.text("Épinglé", "Pinned")
+        }
+    }
+
+    private func weekdayLabel(_ weekday: SidebarWeekday) -> String {
+        switch weekday {
+        case .monday:
+            return preferences.text("Lun", "Mon")
+        case .tuesday:
+            return preferences.text("Mar", "Tue")
+        case .wednesday:
+            return preferences.text("Mer", "Wed")
+        case .thursday:
+            return preferences.text("Jeu", "Thu")
+        case .friday:
+            return preferences.text("Ven", "Fri")
+        case .saturday:
+            return preferences.text("Sam", "Sat")
+        case .sunday:
+            return preferences.text("Dim", "Sun")
+        }
     }
 
     private func sidebarRow(icon: String, title: String, action: @escaping () -> Void) -> some View {
@@ -209,29 +296,5 @@ struct SidebarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct ClaudeSparkMark: View {
-    var body: some View {
-        Canvas { context, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let rays = 12
-            for index in 0..<rays {
-                let angle = (Double(index) / Double(rays)) * .pi * 2 - .pi / 2
-                var path = Path()
-                path.move(to: center)
-                path.addLine(to: CGPoint(
-                    x: center.x + CGFloat(cos(angle)) * size.width * 0.46,
-                    y: center.y + CGFloat(sin(angle)) * size.height * 0.46
-                ))
-                context.stroke(
-                    path,
-                    with: .color(ClaudeTheme.spark),
-                    style: StrokeStyle(lineWidth: 1.7, lineCap: .round)
-                )
-            }
-        }
-        .accessibilityHidden(true)
     }
 }

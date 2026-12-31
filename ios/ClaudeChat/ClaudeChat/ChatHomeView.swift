@@ -3,7 +3,8 @@ import SwiftUI
 struct ChatHomeView: View {
     var onMenu: () -> Void = {}
     var onBackgroundTap: () -> Void = {}
-    @State private var showSettings = false
+
+    @State private var preferences = AppPreferences.shared
 
     var body: some View {
         ZStack {
@@ -11,16 +12,13 @@ struct ChatHomeView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                ChatHeader(
-                    onMenu: onMenu,
-                    onSettings: { showSettings = true }
-                )
+                ChatHeader(onMenu: onMenu)
 
                 Spacer(minLength: 0)
 
                 VStack(spacing: 14) {
                     ZyliadMark(size: 34)
-                    Text("How can I help you today?")
+                    Text(preferences.text("Comment puis-je vous aider ?", "How can I help you today?"))
                         .font(ClaudeTheme.greetingFont)
                         .foregroundStyle(ClaudeTheme.greeting)
                         .multilineTextAlignment(.center)
@@ -32,9 +30,6 @@ struct ChatHomeView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: onBackgroundTap)
-        .sheet(isPresented: $showSettings) {
-            SettingsView()
-        }
     }
 }
 

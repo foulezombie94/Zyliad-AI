@@ -13,6 +13,7 @@ struct AddToChatSheet: View {
     @State private var showPhotos = false
     @State private var showFiles = false
     @State private var showCamera = false
+    @State private var preferences = AppPreferences.shared
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -80,7 +81,9 @@ struct AddToChatSheet: View {
 
     private var header: some View {
         ZStack {
-            Text(page == .root ? "Add to Chat" : "Choose style")
+            Text(page == .root
+                 ? preferences.text("Ajouter à la discussion", "Add to Chat")
+                 : preferences.text("Choisir un style", "Choose style"))
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(ClaudeTheme.icon)
 
@@ -94,7 +97,9 @@ struct AddToChatSheet: View {
                         .shadow(color: .black.opacity(0.06), radius: 4, y: 1)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(page == .root ? "Close" : "Back")
+                .accessibilityLabel(page == .root
+                    ? preferences.text("Fermer", "Close")
+                    : preferences.text("Retour", "Back"))
 
                 Spacer()
             }
@@ -104,13 +109,13 @@ struct AddToChatSheet: View {
     private var rootPage: some View {
         VStack(spacing: 14) {
             HStack(spacing: 10) {
-                attachmentTile(title: "Camera", systemName: "camera") {
+                attachmentTile(title: preferences.text("Caméra", "Camera"), systemName: "camera") {
                     showCamera = true
                 }
-                attachmentTile(title: "Photos", systemName: "photo") {
+                attachmentTile(title: preferences.text("Photos", "Photos"), systemName: "photo") {
                     showPhotos = true
                 }
-                attachmentTile(title: "Files", systemName: "doc") {
+                attachmentTile(title: preferences.text("Fichiers", "Files"), systemName: "doc") {
                     showFiles = true
                 }
             }
@@ -121,13 +126,14 @@ struct AddToChatSheet: View {
                         .font(.system(size: 17, weight: .regular))
                         .foregroundStyle(ClaudeTheme.icon)
                         .frame(width: 28)
-                    Text("Web search")
+                    Text(preferences.text("Recherche web", "Web search"))
                         .font(.system(size: 17))
                         .foregroundStyle(ClaudeTheme.icon)
                     Spacer()
                     Toggle("", isOn: $webSearchOn)
                         .labelsHidden()
                         .tint(Color(red: 0.20, green: 0.48, blue: 0.96))
+                        .accessibilityLabel(preferences.text("Recherche web", "Web search"))
                 }
                 .padding(.horizontal, 14)
                 .frame(height: 52)
@@ -142,11 +148,11 @@ struct AddToChatSheet: View {
                             .font(.system(size: 17, weight: .regular))
                             .foregroundStyle(ClaudeTheme.icon)
                             .frame(width: 28)
-                        Text("Choose style")
+                        Text(preferences.text("Choisir un style", "Choose style"))
                             .font(.system(size: 17))
                             .foregroundStyle(ClaudeTheme.icon)
                         Spacer()
-                        Text(style.title)
+                        Text(styleTitle(style))
                             .font(.system(size: 17))
                             .foregroundStyle(ClaudeTheme.placeholder)
                         Image(systemName: "chevron.right")
@@ -175,10 +181,10 @@ struct AddToChatSheet: View {
                 } label: {
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(option.title)
+                            Text(styleTitle(option))
                                 .font(.system(size: 17, weight: .semibold))
                                 .foregroundStyle(ClaudeTheme.icon)
-                            Text(option.subtitle)
+                            Text(styleSubtitle(option))
                                 .font(.system(size: 14))
                                 .foregroundStyle(ClaudeTheme.placeholder)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -233,6 +239,29 @@ struct AddToChatSheet: View {
         }
     }
 
+    private func styleTitle(_ style: ChatStyle) -> String {
+        switch style {
+        case .normal: preferences.text("Normal", "Normal")
+        case .learning: preferences.text("Apprentissage", "Learning")
+        case .concise: preferences.text("Concis", "Concise")
+        case .explanatory: preferences.text("Explicatif", "Explanatory")
+        case .formal: preferences.text("Formel", "Formal")
+        }
+    }
+
+    private func styleSubtitle(_ style: ChatStyle) -> String {
+        switch style {
+        case .normal: preferences.text("Réponses par défaut de Zyliad AI", "Default responses from Zyliad AI")
+        case .learning: preferences.text(
+            "Réponses patientes et pédagogiques qui construisent la compréhension",
+            "Patient, educational responses that build understanding"
+        )
+        case .concise: preferences.text("Réponses plus courtes et plus de messages", "Shorter responses & more messages")
+        case .explanatory: preferences.text("Réponses pédagogiques pour apprendre", "Educational responses for learning")
+        case .formal: preferences.text("Réponses claires et bien structurées", "Clear and well-structured responses")
+        }
+    }
+
     private enum Page {
         case root
         case style
@@ -247,26 +276,6 @@ private enum ChatStyle: String, CaseIterable, Identifiable {
     case formal
 
     var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .normal: "Normal"
-        case .learning: "Learning"
-        case .concise: "Concise"
-        case .explanatory: "Explanatory"
-        case .formal: "Formal"
-        }
-    }
-
-    var subtitle: String {
-        switch self {
-        case .normal: "Default responses from Zyliad AI"
-        case .learning: "Patient, educational responses that build understanding"
-        case .concise: "Shorter responses & more messages"
-        case .explanatory: "Educational responses for learning"
-        case .formal: "Clear and well-structured responses"
-        }
-    }
 }
 
 private struct CameraPicker: UIViewControllerRepresentable {

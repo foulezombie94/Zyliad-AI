@@ -13,6 +13,7 @@ struct ComposerView: View {
     var onVoice: (() -> Void)? = nil
     var onModel: (() -> Void)? = nil
 
+    @State private var preferences = AppPreferences.shared
     @Namespace private var glassNamespace
 
     init(
@@ -138,7 +139,9 @@ struct ComposerView: View {
         if let placeholder, !placeholder.isEmpty {
             return placeholder
         }
-        return isConversationActive ? "Reply to Zyliad" : "Chat with Zyliad"
+        return isConversationActive
+            ? preferences.text("Répondre à Zyliad", "Reply to Zyliad")
+            : preferences.text("Discuter avec Zyliad", "Chat with Zyliad")
     }
 
     private var resolvedModelLabel: String {
@@ -200,7 +203,7 @@ private struct AnyInsettableShape: InsettableShape {
             Image(systemName: "sparkle")
                 .font(.system(size: 28))
                 .foregroundStyle(ClaudeTheme.spark)
-            Text("How can I help you today?")
+            Text(AppPreferences.shared.text("Comment puis-je vous aider ?", "How can I help you today?"))
                 .font(ClaudeTheme.greetingFont)
                 .foregroundStyle(ClaudeTheme.greeting)
             Spacer()
