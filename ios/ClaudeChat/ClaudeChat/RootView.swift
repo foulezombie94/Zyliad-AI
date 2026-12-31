@@ -8,6 +8,7 @@ struct RootView: View {
     @State private var recentsTab: ClaudeTab?
     @State private var dragOffset: CGFloat = 0
     @State private var showSettings = false
+    @State private var showAddToChat = false
     @State private var keyboardVisible = false
     @FocusState private var composerFocused: Bool
 
@@ -66,6 +67,11 @@ struct RootView: View {
                         onDismiss: { self.recentsTab = nil }
                     )
                 }
+
+                if showAddToChat {
+                    AddToChatSheet(onClose: closeAddToChat)
+                        .zIndex(2)
+                }
             }
             .gesture(sidebarDrag(width: sidebarWidth))
         }
@@ -80,6 +86,7 @@ struct RootView: View {
         }
         .onChange(of: selectedTab) { _, _ in
             composerFocused = false
+            showAddToChat = false
         }
     }
 
@@ -90,11 +97,15 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if selectedTab == .chat {
-                    ComposerView(text: $composerText, focused: $composerFocused)
+                    ComposerView(
+                        text: $composerText,
+                        focused: $composerFocused,
+                        onPlus: openAddToChat
+                    )
                         .padding(.bottom, keyboardVisible ? 0 : 4)
                 }
 
-                if !keyboardVisible {
+                if !keyboardVisible && !showAddToChat {
                     ClaudeTabBar(selection: $selectedTab) { tab in
                         recentsTab = tab
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -172,6 +183,19 @@ struct RootView: View {
         withAnimation(.snappy(duration: 0.28)) {
             sidebarOpen = false
             dragOffset = 0
+        }
+    }
+
+    private func openAddToChat() {
+        composerFocused = false
+        withAnimation(.snappy(duration: 0.28)) {
+            showAddToChat = true
+        }
+    }
+
+    private func closeAddToChat() {
+        withAnimation(.snappy(duration: 0.24)) {
+            showAddToChat = false
         }
     }
 }

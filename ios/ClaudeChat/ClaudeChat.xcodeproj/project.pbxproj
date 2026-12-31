@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03AFBB06D2DDEAA6FF0EB243 /* AddToChatSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC98B2D16B6A6C9B4ACB6B93 /* AddToChatSheet.swift */; };
 		13D02543B194A7F661CB7EAD /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BD6F0C839A938E5D726FE2 /* ComposerView.swift */; };
 		19B2B59EDE62114BF04A1E49 /* ComposerControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 237CEAEF1FA1A5B5FBFE2E31 /* ComposerControls.swift */; };
 		294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6261A78549E865455D1AA929 /* ChatHomeView.swift */; };
@@ -49,12 +50,14 @@
 		DCFE63F68148641DBC50758E /* ClaudeSpark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeSpark.swift; sourceTree = "<group>"; };
 		E65EA62E4442814AD82EACE3 /* SidebarModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarModels.swift; sourceTree = "<group>"; };
 		EAA54E96CEF220017B1C2212 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FC98B2D16B6A6C9B4ACB6B93 /* AddToChatSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddToChatSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
 		55E42EAA97C654F9119636ED /* ClaudeChat */ = {
 			isa = PBXGroup;
 			children = (
+				FC98B2D16B6A6C9B4ACB6B93 /* AddToChatSheet.swift */,
 				EAA54E96CEF220017B1C2212 /* Assets.xcassets */,
 				81AE95CDA55396C7EAEB113E /* ChatHeader.swift */,
 				0EF387D1A08B8A61140FCE34 /* ChatHeaderGhost.swift */,
@@ -161,6 +164,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				03AFBB06D2DDEAA6FF0EB243 /* AddToChatSheet.swift in Sources */,
 				40B95E616CC88C91695912CB /* ChatHeader.swift in Sources */,
 				E72A3BED0CAEDFC3D5702C37 /* ChatHeaderGhost.swift in Sources */,
 				294A1553DE175CCCDB3E5839 /* ChatHomeView.swift in Sources */,

@@ -12,17 +12,18 @@ enum ComposerMetrics {
     static let plusHitSize: CGFloat = 36
     static let iconSize: CGFloat = 18
     static let plusIconSize: CGFloat = 20
-    static let chipHeight: CGFloat = 32
     static let rowSpacing: CGFloat = 8
 }
 
 enum ComposerPalette {
-    static let plusFill = Color(red: 0.945, green: 0.941, blue: 0.933)
-    static let chipFill = Color(red: 0.945, green: 0.941, blue: 0.933)
     static let chipEffort = Color(red: 0.620, green: 0.612, blue: 0.600)
     static let voiceFill = Color(red: 0.110, green: 0.110, blue: 0.110)
     static let hairline = Color.black.opacity(0.06)
     static let shadow = Color.black.opacity(0.10)
+    /// Slightly gray, interactive Liquid Glass for the expanded + and model chip.
+    static let controlGlass = Glass.regular
+        .tint(Color(red: 0.45, green: 0.44, blue: 0.42).opacity(0.10))
+        .interactive()
 }
 
 struct ComposerPlusButton: View {
@@ -30,21 +31,29 @@ struct ComposerPlusButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "plus")
-                .font(.system(size: ComposerMetrics.plusIconSize, weight: .medium))
-                .foregroundStyle(ClaudeTheme.icon)
-                .frame(width: ComposerMetrics.plusHitSize, height: ComposerMetrics.plusHitSize)
-                .background {
-                    if filled {
-                        Circle()
-                            .fill(ComposerPalette.plusFill)
-                    }
-                }
-                .contentShape(Circle())
+        if filled {
+            // Expanded composer: native floating Liquid Glass circle, same component as the header buttons.
+            Button(action: action) {
+                Image(systemName: "plus")
+                    .font(.system(size: ComposerMetrics.plusIconSize, weight: .medium))
+                    .foregroundStyle(ClaudeTheme.icon)
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.glass(ComposerPalette.controlGlass))
+            .buttonBorderShape(.circle)
+            .controlSize(.regular)
+            .accessibilityLabel("Add")
+        } else {
+            Button(action: action) {
+                Image(systemName: "plus")
+                    .font(.system(size: ComposerMetrics.plusIconSize, weight: .medium))
+                    .foregroundStyle(ClaudeTheme.icon)
+                    .frame(width: ComposerMetrics.plusHitSize, height: ComposerMetrics.plusHitSize)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Add")
     }
 }
 
@@ -113,22 +122,25 @@ struct ComposerWaveformGlyph: View {
 
 struct ComposerModelChip: View {
     var label: String
+    var action: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 5) {
-            Text(parts.name)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(ClaudeTheme.icon)
-            if let effort = parts.effort {
-                Text(effort)
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(ComposerPalette.chipEffort)
+        // Expanded composer: native floating Liquid Glass capsule button.
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(parts.name)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(ClaudeTheme.icon)
+                if let effort = parts.effort {
+                    Text(effort)
+                        .font(.system(size: 14, weight: .regular))
+                        .foregroundStyle(ComposerPalette.chipEffort)
+                }
             }
         }
-        .padding(.horizontal, 12)
-        .frame(height: ComposerMetrics.chipHeight)
-        .background(Capsule().fill(ComposerPalette.chipFill))
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.glass(ComposerPalette.controlGlass))
+        .buttonBorderShape(.capsule)
+        .controlSize(.regular)
         .accessibilityLabel("Model \(label)")
     }
 

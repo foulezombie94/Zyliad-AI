@@ -11,6 +11,7 @@ struct ComposerView: View {
     var onPlus: (() -> Void)? = nil
     var onMic: (() -> Void)? = nil
     var onVoice: (() -> Void)? = nil
+    var onModel: (() -> Void)? = nil
 
     @Namespace private var glassNamespace
 
@@ -23,7 +24,8 @@ struct ComposerView: View {
         onSend: (() -> Void)? = nil,
         onPlus: (() -> Void)? = nil,
         onMic: (() -> Void)? = nil,
-        onVoice: (() -> Void)? = nil
+        onVoice: (() -> Void)? = nil,
+        onModel: (() -> Void)? = nil
     ) {
         self._text = text
         self.focused = focused
@@ -34,6 +36,7 @@ struct ComposerView: View {
         self.onPlus = onPlus
         self.onMic = onMic
         self.onVoice = onVoice
+        self.onModel = onModel
     }
 
     var body: some View {
@@ -71,7 +74,7 @@ struct ComposerView: View {
             if isExpanded {
                 HStack(spacing: ComposerMetrics.rowSpacing) {
                     ComposerPlusButton(filled: true, action: handlePlus)
-                    ComposerModelChip(label: resolvedModelLabel)
+                    ComposerModelChip(label: resolvedModelLabel, action: handleModel)
                     Spacer(minLength: 8)
                     ComposerMicButton(action: handleMic)
                     ComposerTrailingButton(hasText: hasText, onSend: handleSend, onVoice: handleVoice)
@@ -147,6 +150,10 @@ struct ComposerView: View {
 
     private func handlePlus() {
         onPlus?()
+    }
+
+    private func handleModel() {
+        onModel?()
     }
 
     private func handleMic() {
