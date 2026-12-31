@@ -4,6 +4,8 @@ struct ChatHomeView: View {
     var onMenu: () -> Void = {}
     var onBackgroundTap: () -> Void = {}
 
+    @State private var preferences = AppPreferences.shared
+
     var body: some View {
         ZStack {
             ClaudeTheme.background
@@ -16,7 +18,7 @@ struct ChatHomeView: View {
 
                 VStack(spacing: 14) {
                     ZyliadMark(size: 34)
-                    Text("How can I help you today?")
+                    Text(preferences.text("Comment puis-je vous aider ?", "How can I help you today?"))
                         .font(ClaudeTheme.greetingFont)
                         .foregroundStyle(ClaudeTheme.greeting)
                         .multilineTextAlignment(.center)

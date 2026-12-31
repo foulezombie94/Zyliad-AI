@@ -4,14 +4,16 @@ struct ChatHeader: View {
     var onMenu: () -> Void = {}
     var onIncognito: () -> Void = {}
 
+    @State private var preferences = AppPreferences.shared
+
     var body: some View {
         GlassEffectContainer(spacing: 12) {
             HStack(spacing: 10) {
-                GlassCircleButton(accessibilityLabel: "Menu", action: onMenu) {
+                GlassCircleButton(accessibilityLabel: preferences.text("Menu", "Menu"), action: onMenu) {
                     ChatHeaderMenuIcon()
                 }
                 Spacer(minLength: 0)
-                GlassCircleButton(accessibilityLabel: "Incognito chat", action: onIncognito) {
+                GlassCircleButton(accessibilityLabel: preferences.text("Discussion incognito", "Incognito chat"), action: onIncognito) {
                     ChatHeaderGhostIcon(size: 20)
                 }
             }
