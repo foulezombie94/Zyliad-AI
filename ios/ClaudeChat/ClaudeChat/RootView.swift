@@ -7,6 +7,7 @@ struct RootView: View {
     @State private var sidebarOpen = false
     @State private var recentsTab: ClaudeTab?
     @State private var dragOffset: CGFloat = 0
+    @State private var showSettings = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -26,6 +27,9 @@ struct RootView: View {
                         selectedTab = .chat
                         composerText = ""
                         closeSidebar()
+                    },
+                    onSettings: {
+                        showSettings = true
                     }
                 )
                 .frame(width: sidebarWidth)
@@ -64,6 +68,9 @@ struct RootView: View {
             .gesture(sidebarDrag(width: sidebarWidth))
         }
         .ignoresSafeArea(.keyboard)
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+        }
     }
 
     private var mainShell: some View {
@@ -85,7 +92,9 @@ struct RootView: View {
             }
             .background(ClaudeTheme.background.ignoresSafeArea())
 
-            menuButton
+            if selectedTab != .chat {
+                menuButton
+            }
         }
     }
 

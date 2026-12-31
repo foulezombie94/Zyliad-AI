@@ -4,6 +4,7 @@ struct SidebarView: View {
     var onClose: () -> Void
     var onSelectTab: (ClaudeTab) -> Void
     var onNewChat: () -> Void
+    var onSettings: () -> Void
 
     @State private var query = ""
 
@@ -146,33 +147,38 @@ struct SidebarView: View {
                     .fill(Color.white.opacity(0.92))
             )
 
-            Button(action: onClose) {
-                HStack(spacing: 12) {
-                    Circle()
-                        .fill(ClaudeTheme.spark.opacity(0.9))
-                        .frame(width: 34, height: 34)
-                        .overlay {
-                            Text(String(SidebarMockData.profileName.prefix(1)))
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.white)
+            HStack(spacing: 12) {
+                Button(action: onClose) {
+                    HStack(spacing: 12) {
+                        Circle()
+                            .fill(ClaudeTheme.spark.opacity(0.9))
+                            .frame(width: 34, height: 34)
+                            .overlay {
+                                Text(String(SidebarMockData.profileName.prefix(1)))
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.white)
+                            }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(SidebarMockData.profileName)
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(ClaudeChrome.sidebarRow)
+                            Text(SidebarMockData.profilePlan)
+                                .font(.system(size: 13))
+                                .foregroundStyle(ClaudeChrome.sidebarMuted)
                         }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(SidebarMockData.profileName)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(ClaudeChrome.sidebarRow)
-                        Text(SidebarMockData.profilePlan)
-                            .font(.system(size: 13))
-                            .foregroundStyle(ClaudeChrome.sidebarMuted)
+                        Spacer(minLength: 0)
                     }
-                    Spacer()
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(ClaudeChrome.tabIcon)
+                    .padding(.horizontal, 4)
                 }
-                .padding(.horizontal, 4)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Profile")
+
+                GlassCircleButton(
+                    systemName: "gearshape",
+                    accessibilityLabel: "Paramètres",
+                    action: onSettings
+                )
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Profile")
         }
         .padding(.horizontal, 18)
         .padding(.top, 10)
