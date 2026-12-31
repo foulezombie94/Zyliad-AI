@@ -31,6 +31,9 @@
 		EC1622F31D502637CCE72398 /* ClaudeTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420BA6BC99095B5291D6BEDC /* ClaudeTabBar.swift */; };
 		F489FC317FFA32E74007F0DE /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5949DEB31A4EBFC47883752 /* RootView.swift */; };
 		F6F770649D4406AF4D57D345 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EAA54E96CEF220017B1C2212 /* Assets.xcassets */; };
+		7E1A90C4B2D84F11A6C3E802 /* ZyliadAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E1A90C4B2D84F11A6C3E801 /* ZyliadAPI.swift */; };
+		7E1A90C4B2D84F11A6C3E804 /* ZyliadAPIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E1A90C4B2D84F11A6C3E803 /* ZyliadAPIConfig.swift */; };
+		7E1A90C4B2D84F11A6C3E806 /* ZyliadAPIModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E1A90C4B2D84F11A6C3E805 /* ZyliadAPIModels.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -58,6 +61,9 @@
 		E7E83E812ED3942F2395A851 /* SupabaseSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseSession.swift; sourceTree = "<group>"; };
 		EAA54E96CEF220017B1C2212 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		FC98B2D16B6A6C9B4ACB6B93 /* AddToChatSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddToChatSheet.swift; sourceTree = "<group>"; };
+		7E1A90C4B2D84F11A6C3E801 /* ZyliadAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZyliadAPI.swift; sourceTree = "<group>"; };
+		7E1A90C4B2D84F11A6C3E803 /* ZyliadAPIConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZyliadAPIConfig.swift; sourceTree = "<group>"; };
+		7E1A90C4B2D84F11A6C3E805 /* ZyliadAPIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZyliadAPIModels.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -98,6 +104,9 @@
 				0CB6D55FA8241122B06DC418 /* SupabaseConfig.swift */,
 				E7E83E812ED3942F2395A851 /* SupabaseSession.swift */,
 				6B7D8C53FC3B3902DCAFB02A /* Theme.swift */,
+				7E1A90C4B2D84F11A6C3E801 /* ZyliadAPI.swift */,
+				7E1A90C4B2D84F11A6C3E803 /* ZyliadAPIConfig.swift */,
+				7E1A90C4B2D84F11A6C3E805 /* ZyliadAPIModels.swift */,
 			);
 			path = ClaudeChat;
 			sourceTree = "<group>";
@@ -204,7 +213,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nmkdir -p \"$DEST\"\nif [ -f \"${SRCROOT}/ClaudeChat/Supabase.local.plist\" ]; then\n  cp \"${SRCROOT}/ClaudeChat/Supabase.local.plist\" \"$DEST/Supabase.local.plist\"\nelse\n  rm -f \"$DEST/Supabase.local.plist\"\nfi\n";
+			shellScript = "DEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nmkdir -p \"$DEST\"\nif [ -f \"${SRCROOT}/ClaudeChat/Supabase.local.plist\" ]; then\n  cp \"${SRCROOT}/ClaudeChat/Supabase.local.plist\" \"$DEST/Supabase.local.plist\"\nelse\n  rm -f \"$DEST/Supabase.local.plist\"\nfi\nif [ -f \"${SRCROOT}/ClaudeChat/API.local.plist\" ]; then\n  cp \"${SRCROOT}/ClaudeChat/API.local.plist\" \"$DEST/API.local.plist\"\nelse\n  rm -f \"$DEST/API.local.plist\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -235,6 +244,9 @@
 				5A8FC8553EE46DC157828153 /* SupabaseConfig.swift in Sources */,
 				A1261183527884E30F45B1F8 /* SupabaseSession.swift in Sources */,
 				930C9EF8A3E8665F466C219F /* Theme.swift in Sources */,
+				7E1A90C4B2D84F11A6C3E802 /* ZyliadAPI.swift in Sources */,
+				7E1A90C4B2D84F11A6C3E804 /* ZyliadAPIConfig.swift in Sources */,
+				7E1A90C4B2D84F11A6C3E806 /* ZyliadAPIModels.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -314,6 +326,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Zyliad AI";
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -337,6 +350,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Zyliad AI";
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
