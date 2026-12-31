@@ -1,0 +1,31 @@
+name: ClaudeChat
+options:
+  bundleIdPrefix: ai.zyliad
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+targets:
+  ClaudeChat:
+    type: application
+    platform: iOS
+    sources:
+      - ClaudeChat
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.zyliad.ClaudeChat
+        PRODUCT_NAME: ClaudeChat
+        INFOPLIST_KEY_CFBundleDisplayName: Claude
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 1.0

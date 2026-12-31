@@ -31,6 +31,12 @@ frontend/.env.local
 storage/
 backend/storage/
 
+# ios
+ios/**/xcuserdata/
+ios/**/DerivedData/
+ios/**/*.xcuserstate
+ios/references/
+
 # os
 .DS_Store
 Thumbs.db
