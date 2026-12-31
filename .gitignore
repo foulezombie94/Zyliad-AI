@@ -37,6 +37,7 @@ ios/**/DerivedData/
 ios/**/*.xcuserstate
 ios/references/
 ios/ClaudeChat/ClaudeChat/Supabase.local.plist
+ios/ClaudeChat/ClaudeChat/API.local.plist
 
 # os
 .DS_Store
