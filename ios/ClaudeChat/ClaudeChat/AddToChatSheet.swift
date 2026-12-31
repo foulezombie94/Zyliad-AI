@@ -82,7 +82,7 @@ struct AddToChatSheet: View {
     private var header: some View {
         ZStack {
             Text(page == .root
-                 ? preferences.text("Ajouter au chat", "Add to Chat")
+                 ? preferences.text("Ajouter à la discussion", "Add to Chat")
                  : preferences.text("Choisir un style", "Choose style"))
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(ClaudeTheme.icon)
@@ -109,7 +109,7 @@ struct AddToChatSheet: View {
     private var rootPage: some View {
         VStack(spacing: 14) {
             HStack(spacing: 10) {
-                attachmentTile(title: preferences.text("Appareil photo", "Camera"), systemName: "camera") {
+                attachmentTile(title: preferences.text("Caméra", "Camera"), systemName: "camera") {
                     showCamera = true
                 }
                 attachmentTile(title: preferences.text("Photos", "Photos"), systemName: "photo") {

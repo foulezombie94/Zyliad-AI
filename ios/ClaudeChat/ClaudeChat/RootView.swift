@@ -137,7 +137,7 @@ struct RootView: View {
 
     private var menuButton: some View {
         HStack {
-            GlassCircleButton(accessibilityLabel: "Menu", action: toggleSidebar) {
+            GlassCircleButton(accessibilityLabel: preferences.text("Menu", "Menu"), action: toggleSidebar) {
                 ChatHeaderMenuIcon()
             }
             Spacer()

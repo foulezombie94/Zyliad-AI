@@ -137,7 +137,7 @@ struct SidebarView: View {
             }
             sidebarRow(
                 icon: "square.on.square",
-                title: preferences.text("Artefacts", "Artifacts")
+                title: preferences.text("Artéfacts", "Artifacts")
             ) {
                 onSelectTab(.artifacts)
             }
@@ -296,29 +296,5 @@ struct SidebarView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct ClaudeSparkMark: View {
-    var body: some View {
-        Canvas { context, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let rays = 12
-            for index in 0..<rays {
-                let angle = (Double(index) / Double(rays)) * .pi * 2 - .pi / 2
-                var path = Path()
-                path.move(to: center)
-                path.addLine(to: CGPoint(
-                    x: center.x + CGFloat(cos(angle)) * size.width * 0.46,
-                    y: center.y + CGFloat(sin(angle)) * size.height * 0.46
-                ))
-                context.stroke(
-                    path,
-                    with: .color(ClaudeTheme.spark),
-                    style: StrokeStyle(lineWidth: 1.7, lineCap: .round)
-                )
-            }
-        }
-        .accessibilityHidden(true)
     }
 }

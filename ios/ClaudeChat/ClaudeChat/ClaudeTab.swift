@@ -54,7 +54,7 @@ enum ClaudeTab: String, CaseIterable, Identifiable, Hashable {
     var newItemTitle: String {
         let preferences = AppPreferences.shared
         switch self {
-        case .chat: return preferences.text("Nouveau chat", "New chat")
+        case .chat: return preferences.text("Nouvelle discussion", "New chat")
         case .projects: return preferences.text("Nouveau projet", "New project")
         case .code: return preferences.text("Nouvelle session", "New session")
         case .artifacts: return preferences.text("Nouvel artéfact", "New artifact")
