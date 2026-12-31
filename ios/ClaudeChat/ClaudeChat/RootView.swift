@@ -46,13 +46,13 @@ struct RootView: View {
                     .background(ClaudeTheme.background)
                     .clipShape(RoundedRectangle(cornerRadius: reveal > 1 ? 28 : 0, style: .continuous))
                     .shadow(color: .black.opacity(reveal > 1 ? 0.16 : 0), radius: 24, x: -6, y: 0)
-                    .offset(x: reveal)
                     .overlay {
                         if reveal > 1 {
                             Color.black.opacity(0.001)
                                 .onTapGesture(perform: closeSidebar)
                         }
                     }
+                    .offset(x: reveal)
 
                 if let recentsTab {
                     ClaudeTabRecentsOverlay(

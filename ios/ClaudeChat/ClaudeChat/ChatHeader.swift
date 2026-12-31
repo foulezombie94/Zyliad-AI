@@ -3,7 +3,6 @@ import SwiftUI
 struct ChatHeader: View {
     var onMenu: () -> Void = {}
     var onIncognito: () -> Void = {}
-    var onSettings: () -> Void = {}
 
     var body: some View {
         GlassEffectContainer(spacing: 12) {
@@ -15,11 +14,6 @@ struct ChatHeader: View {
                 GlassCircleButton(accessibilityLabel: "Incognito chat", action: onIncognito) {
                     ChatHeaderGhostIcon(size: 20)
                 }
-                GlassCircleButton(
-                    systemName: "gearshape",
-                    accessibilityLabel: "Paramètres",
-                    action: onSettings
-                )
             }
         }
         .padding(.horizontal, 18)

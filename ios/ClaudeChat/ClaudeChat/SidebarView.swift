@@ -7,6 +7,8 @@ struct SidebarView: View {
     var onSettings: () -> Void
 
     @State private var query = ""
+    @State private var searching = false
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -14,8 +16,8 @@ struct SidebarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     destinationSection
-                    if !SidebarMockData.pinned.isEmpty {
-                        recentsSection(title: "Pinned", items: SidebarMockData.pinned)
+                    if !filteredPinned.isEmpty {
+                        recentsSection(title: "Pinned", items: filteredPinned)
                     }
                     recentsSection(title: "Recents", items: filteredRecents)
                     projectsSection
@@ -31,26 +33,78 @@ struct SidebarView: View {
     }
 
     private var header: some View {
+        Group {
+            if searching {
+                inlineSearch
+            } else {
+                titleRow
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+    }
+
+    private var titleRow: some View {
         HStack(alignment: .center, spacing: 10) {
             ZyliadMark(size: 22)
                 .frame(width: 22, height: 22)
             Text("Zyliad AI")
                 .font(.system(size: 28, weight: .regular, design: .serif))
                 .foregroundStyle(ClaudeTheme.greeting)
-            Spacer()
-            Button(action: onNewChat) {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(ClaudeTheme.icon)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.white.opacity(0.9)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("New chat")
+            Spacer(minLength: 8)
+            GlassCircleButton(
+                systemName: "magnifyingglass",
+                accessibilityLabel: "Rechercher",
+                action: openSearch
+            )
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 18)
-        .padding(.bottom, 10)
+    }
+
+    private var inlineSearch: some View {
+        HStack(alignment: .center, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(ClaudeChrome.sidebarMuted)
+                TextField("Rechercher", text: $query)
+                    .font(.system(size: 17))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($searchFocused)
+                    .submitLabel(.search)
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(ClaudeChrome.sidebarMuted)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Effacer la recherche")
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .glassEffect(.regular.interactive(), in: Capsule(style: .continuous))
+
+            GlassCircleButton(
+                systemName: "xmark",
+                accessibilityLabel: "Fermer la recherche",
+                action: closeSearch
+            )
+        }
+    }
+
+    private func openSearch() {
+        searching = true
+        searchFocused = true
+    }
+
+    private func closeSearch() {
+        query = ""
+        searching = false
+        searchFocused = false
     }
 
     private var destinationSection: some View {
@@ -132,53 +186,20 @@ struct SidebarView: View {
     }
 
     private var bottomBar: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(ClaudeChrome.sidebarMuted)
-                TextField("Search", text: $query)
-                    .font(.system(size: 16))
-                    .textInputAutocapitalization(.never)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color.white.opacity(0.92))
+        HStack {
+            GlassCircleButton(
+                systemName: "gearshape",
+                accessibilityLabel: "Paramètres",
+                action: onSettings
             )
-
-            HStack(spacing: 12) {
-                Button(action: onClose) {
-                    HStack(spacing: 12) {
-                        Circle()
-                            .fill(ClaudeTheme.spark.opacity(0.9))
-                            .frame(width: 34, height: 34)
-                            .overlay {
-                                Text(String(SidebarMockData.profileName.prefix(1)))
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(.white)
-                            }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(SupabaseSession.shared.displayName ?? SidebarMockData.profileName)
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundStyle(ClaudeChrome.sidebarRow)
-                            Text(SupabaseSession.shared.isSignedIn ? "Zyliad AI" : SidebarMockData.profilePlan)
-                                .font(.system(size: 13))
-                                .foregroundStyle(ClaudeChrome.sidebarMuted)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 4)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Profile")
-
-                GlassCircleButton(
-                    systemName: "gearshape",
-                    accessibilityLabel: "Paramètres",
-                    action: onSettings
-                )
-            }
+            Spacer(minLength: 0)
+            GlassCircleButton(
+                systemName: "square.and.pencil",
+                accessibilityLabel: "Commencer une discussion",
+                glass: .regular.tint(Color.blue).interactive(),
+                foreground: .white,
+                action: onNewChat
+            )
         }
         .padding(.horizontal, 18)
         .padding(.top, 10)
@@ -186,10 +207,18 @@ struct SidebarView: View {
         .background(ClaudeTheme.background)
     }
 
+    private var filteredPinned: [SidebarRecentChat] {
+        filtered(SidebarMockData.pinned)
+    }
+
     private var filteredRecents: [SidebarRecentChat] {
+        filtered(SidebarMockData.recents)
+    }
+
+    private func filtered(_ items: [SidebarRecentChat]) -> [SidebarRecentChat] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return SidebarMockData.recents }
-        return SidebarMockData.recents.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
+        guard !trimmed.isEmpty else { return items }
+        return items.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
     }
 
     private func sidebarRow(icon: String, title: String, action: @escaping () -> Void) -> some View {

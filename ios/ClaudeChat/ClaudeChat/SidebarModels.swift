@@ -28,7 +28,4 @@ enum SidebarMockData {
         .init(id: "p1", name: "Studio redesign"),
         .init(id: "p2", name: "Launch notes")
     ]
-
-    static let profileName = "Lex"
-    static let profilePlan = "Pro"
 }
